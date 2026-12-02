@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16456F">
+<meta name="color-scheme" content="light dark">
+<title>Viento en popa</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+:root{
+  --paper:#F1F6F9; --card:#FFFFFF; --ink:#10263F; --mut:#5A6F82; --line:#D3DFE8;
+  --sea:#1B5E9B; --seaink:#FFFFFF; --band:#16456F; --bandink:#FFFFFF; --bandmut:#B5CBDD;
+  --tail:#12906B; --head:#D9485F; --warn:#9A6200; --warnbg:#FFF4DC;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#0B1722; --card:#12273A; --ink:#E7F0F7; --mut:#93A9BC; --line:#233A4F;
+    --sea:#5BA9EC; --seaink:#07131D; --band:#0F3556; --bandink:#E7F0F7; --bandmut:#9FB9CE;
+    --tail:#3FCFA0; --head:#FF7C90; --warn:#E8B04A; --warnbg:#2B2412;
+  }
+}
+*{box-sizing:border-box}
+html{color-scheme:light dark;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding-bottom:env(safe-area-inset-bottom)}
+.num,h1,h2,.stat b,output{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.screen{display:none;max-width:560px;margin:0 auto;min-height:100vh;background:var(--card)}
+.screen.on{display:block}
+:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+
+/* ---- pantalla 1 ---- */
+.band{background:var(--band);color:var(--bandink);padding:calc(14px + env(safe-area-inset-top)) 20px 20px}
+.band h1{margin:0 0 2px;font-size:26px;font-weight:700;letter-spacing:.2px}
+.band p{margin:0;color:var(--bandmut);font-size:15px;max-width:34ch}
+.dialrow{display:flex;align-items:center;gap:18px;margin-top:16px}
+#dial{width:132px;height:132px;flex:none}
+#dial .ring{fill:none;stroke:var(--bandmut);stroke-width:1.5;opacity:.7}
+#dial .tick{fill:var(--bandmut);font:600 12px "Barlow Semi Condensed",sans-serif;text-anchor:middle}
+#dial .arr{fill:var(--bandink)}
+#arrow{transition:opacity .2s}
+.wbig{display:flex;align-items:baseline;gap:6px}
+.wbig .num{font-size:56px;font-weight:700;line-height:1}
+.wbig span{color:var(--bandmut);font-size:16px}
+#wline{font-weight:600;font-size:17px;margin-top:2px}
+#wsub{color:var(--bandmut);font-size:14px;margin-top:2px}
+.hint{margin:10px 0 0;color:var(--bandmut);font-size:13px}
+
+.row{padding:16px 20px;border-bottom:1px solid var(--line)}
+.row>label,.row .lab{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;margin-bottom:8px}
+output{font-size:22px;font-weight:700}
+input[type=range]{width:100%;accent-color:var(--sea);height:32px;margin:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{display:block;text-align:center;padding:12px 8px;cursor:pointer;font-weight:600;margin:0;background:var(--paper)}
+.seg input:checked+label{background:var(--sea);color:var(--seaink)}
+.seg input:focus-visible+label{outline:3px solid var(--sea);outline-offset:-3px}
+#pick{height:190px;border-radius:10px;border:1px solid var(--line);margin-top:10px;z-index:0}
+#startTxt{display:block;margin-top:8px;color:var(--mut);font-size:14px}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px 16px;font-weight:600;font-size:17px;cursor:pointer}
+.btn.sec{background:var(--paper);border:1px solid var(--line)}
+.btn.pri{background:var(--sea);color:var(--seaink)}
+.btn:disabled{opacity:.55}
+.cta{position:sticky;bottom:0;padding:12px 20px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);z-index:5}
+
+/* ---- pantalla 2 ---- */
+.bar{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--band);color:var(--bandink)}
+.bar button{background:none;border:0;color:inherit;font-weight:600;padding:8px 10px;border-radius:8px;cursor:pointer}
+.bar span{font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;font-size:19px}
+#map{height:44vh;min-height:260px;z-index:0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
+.stat{padding:12px 10px;text-align:center;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat b{display:block;font-size:24px;font-weight:700;line-height:1.1}
+.stat small{color:var(--mut);font-size:12.5px}
+.sum{padding:14px 20px;border-bottom:1px solid var(--line);font-size:15px}
+.sum i{display:inline-block;width:18px;height:5px;border-radius:3px;vertical-align:middle;margin:0 4px 2px 0}
+.sec2{padding:16px 20px;border-bottom:1px solid var(--line)}
+.sec2 h2{margin:0 0 8px;font-size:19px}
+#alt{width:100%;height:150px;display:block}
+.leg{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:13px;margin-top:6px}
+.leg i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
+#warns{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#warns li{padding:10px 12px;border-radius:10px;border-left:4px solid var(--line);background:var(--paper);font-size:15px}
+#warns li.warn{border-left-color:var(--warn);background:var(--warnbg)}
+.pin{width:20px;height:20px;border-radius:50%;border:3px solid #fff;background:var(--sea);box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.pin.start{background:#12906B}.pin.mid{background:#F2A900;width:16px;height:16px;margin:2px}
+
+#busy{position:fixed;inset:0;background:rgba(8,20,32,.72);display:none;align-items:center;justify-content:center;z-index:2000;flex-direction:column;gap:14px;color:#fff;text-align:center;padding:24px}
+#busy.on{display:flex}
+.spin{width:38px;height:38px;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spin{animation-duration:3s}}
+#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:12px 16px;border-radius:12px;max-width:min(92vw,480px);z-index:3000;display:none;font-size:15px}
+#toast.on{display:block}
+</style>
+</head>
+<body>
+
+<!-- PANTALLA 1: DATOS -->
+<main id="s1" class="screen on">
+  <div class="band">
+    <h1>Viento en popa</h1>
+    <p>Pon los km y busco el recorrido que te deje el viento de cola a la vuelta.</p>
+    <div class="dialrow">
+      <svg id="dial" viewBox="0 0 140 140" role="img" aria-label="Dirección hacia la que sopla el viento">
+        <circle class="ring" cx="70" cy="70" r="62"/>
+        <text class="tick" x="70" y="17">N</text><text class="tick" x="125" y="74">E</text>
+        <text class="tick" x="70" y="131">S</text><text class="tick" x="15" y="74">O</text>
+        <g id="arrow" opacity=".25" transform="rotate(0 70 70)"><path class="arr" d="M70 28 L85 64 H74 V106 H66 V64 H55 Z"/></g>
+      </svg>
+      <div>
+        <div class="wbig"><span class="num" id="wspd">–</span><span>km/h</span></div>
+        <div id="wline">Marca la salida para ver el viento</div>
+        <div id="wsub"></div>
+      </div>
+    </div>
+    <p class="hint">Viento previsto durante tu salida. La flecha marca hacia dónde sopla. Solo informa: el recorrido lo elige la app.</p>
+  </div>
+
+  <div class="row">
+    <div class="lab">Salida</div>
+    <button id="gps" class="btn sec" type="button">Usar mi ubicación</button>
+    <div id="pick" aria-label="Mapa para marcar la salida"></div>
+    <small id="startTxt">Toca el mapa o arrastra el marcador para fijar la salida.</small>
+  </div>
+
+  <div class="row">
+    <label for="km">Distancia <output id="kmOut" for="km">60 km</output></label>
+    <input id="km" type="range" min="20" max="200" step="5" value="60">
+  </div>
+
+  <div class="row">
+    <div class="two">
+      <div><label for="day" class="lab" style="margin-bottom:6px">Día</label><select id="day"></select></div>
+      <div><label for="time" class="lab" style="margin-bottom:6px">Hora de salida</label><input id="time" type="time" value="09:00"></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="lab">Tipo de ruta</div>
+    <div class="seg" role="radiogroup" aria-label="Tipo de ruta">
+      <input type="radio" name="kind" id="k1" value="circ" checked><label for="k1">Circular</label>
+      <input type="radio" name="kind" id="k2" value="ida"><label for="k2">Ida y vuelta</label>
+    </div>
+  </div>
+
+  <div class="row">
+    <label for="spd">Velocidad media <output id="spdOut" for="spd">25 km/h</output></label>
+    <input id="spd" type="range" min="15" max="35" step="1" value="25">
+  </div>
+
+  <div class="cta"><button id="calc" class="btn pri" type="button">Calcular recorrido</button></div>
+</main>
+
+<!-- PANTALLA 2: RECORRIDO -->
+<main id="s2" class="screen">
+  <div class="bar"><button id="back" type="button" aria-label="Volver a los datos">‹ Volver</button><span id="title">Recorrido</span></div>
+  <div id="map" aria-label="Mapa del recorrido"></div>
+  <div class="stats">
+    <div class="stat"><b id="stKm">–</b><small>km</small></div>
+    <div class="stat"><b id="stUp">–</b><small>desnivel +</small></div>
+    <div class="stat"><b id="stTime">–</b><small>tiempo</small></div>
+    <div class="stat"><b id="stArr">–</b><small>llegada</small></div>
+  </div>
+  <div class="sum" id="windSum"></div>
+  <div class="sec2">
+    <h2>Perfil de altitud</h2>
+    <canvas id="alt" aria-label="Perfil de altitud del recorrido"></canvas>
+    <div class="leg"><span><i style="background:var(--tail)"></i>viento a favor</span><span><i style="background:var(--head)"></i>viento de cara</span><span><i style="background:#6C7F91"></i>cruzado o flojo</span></div>
+  </div>
+  <div class="sec2">
+    <h2>Avisos</h2>
+    <ul id="warns"></ul>
+  </div>
+  <div class="cta">
+    <button id="ok" class="btn pri" type="button">Aceptar y generar GPX</button>
+  </div>
+</main>
+
+<div id="busy" role="status" aria-live="polite"><div class="spin"></div><div id="busyTxt">Calculando…</div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(()=>{
+'use strict';
+
+/* ================= Ajustes ================= */
+// Servidor público de rutas (Valhalla de FOSSGIS). Si algún día deja de funcionar, cambia esta URL.
+const VALHALLA='https://valhalla1.openstreetmap.de/route';
+const ELEV_API='https://api.open-meteo.com/v1/elevation';
+const WX_API='https://api.open-meteo.com/v1/forecast';
+
+/* ================= Utilidades ================= */
+const $=s=>document.querySelector(s);
+const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
+const pad=n=>String(n).padStart(2,'0');
+const norm=a=>((a%360)+360)%360;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const CARD=['N','NE','E','SE','S','SO','O','NO'];
+const cardinal=d=>CARD[Math.round(norm(d)/45)%8];
+const kind=()=>document.querySelector('input[name=kind]:checked').value;
+
+function haversine(a,b){
+  const R=6371,dLa=rad(b[0]-a[0]),dLo=rad(b[1]-a[1]);
+  const h=Math.sin(dLa/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLo/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+function bearing(a,b){
+  const dLo=rad(b[1]-a[1]);
+  const y=Math.sin(dLo)*Math.cos(rad(b[0]));
+  const x=Math.cos(rad(a[0]))*Math.sin(rad(b[0]))-Math.sin(rad(a[0]))*Math.cos(rad(b[0]))*Math.cos(dLo);
+  return norm(deg(Math.atan2(y,x)));
+}
+function dest(lat,lon,brg,km){
+  const d=km/6371,b=rad(brg),la=rad(lat),lo=rad(lon);
+  const la2=Math.asin(Math.sin(la)*Math.cos(d)+Math.cos(la)*Math.sin(d)*Math.cos(b));
+  const lo2=lo+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(la),Math.cos(d)-Math.sin(la)*Math.sin(la2));
+  return {lat:deg(la2),lon:deg(lo2)};
+}
+function cumul(P){const c=[0];for(let i=1;i<P.length;i++)c.push(c[i-1]+haversine(P[i-1],P[i]));return c}
+function decode(str){ // polyline con precisión 1e6 (Valhalla)
+  let i=0,lat=0,lon=0;const out=[];
+  while(i<str.length){
+    let b,s=0,r=0;
+    do{b=str.charCodeAt(i++)-63;r|=(b&31)<<s;s+=5}while(b>=32);
+    lat+=(r&1)?~(r>>1):(r>>1);
+    s=0;r=0;
+    do{b=str.charCodeAt(i++)-63;r|=(b&31)<<s;s+=5}while(b>=32);
+    lon+=(r&1)?~(r>>1):(r>>1);
+    out.push([lat/1e6,lon/1e6]);
+  }
+  return out;
+}
+async function pool(items,n,fn){
+  const out=new Array(items.length);let i=0;
+  await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{
+    while(i<items.length){const k=i++;try{out[k]=await fn(items[k],k)}catch(e){out[k]=null}}
+  }));
+  return out;
+}
+const fmtTime=h=>{const m=Math.round(h*60);return `${Math.floor(m/60)} h ${pad(m%60)}`};
+const hhmm=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+let toastT;
+function toast(msg,ms=5000){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),ms)}
+function busy(on,msg){$('#busy').classList.toggle('on',on);if(msg)$('#busyTxt').textContent=msg}
+
+/* ================= Estado y guardado ================= */
+const st={start:null,forecast:null,fcKey:'',wind:null,route:null};
+function save(){try{localStorage.setItem('vep1',JSON.stringify({start:st.start,km:+$('#km').value,kind:kind(),spd:+$('#spd').value}))}catch(e){}}
+function loadSaved(){try{return JSON.parse(localStorage.getItem('vep1')||'null')}catch(e){return null}}
+
+/* ================= Pantallas ================= */
+function show(id,push){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
+  window.scrollTo(0,0);
+  if(push)history.pushState({s:id},'');
+}
+window.addEventListener('popstate',()=>show('s1'));
+$('#back').onclick=()=>history.back();
+
+/* ================= Mapa de salida ================= */
+let pm,pmk;
+const tiles=()=>L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'});
+const pin=c=>L.divIcon({className:'',html:`<div class="pin ${c}"></div>`,iconSize:[20,20],iconAnchor:[10,10]});
+function initPick(){
+  if(typeof L==='undefined'){$('#pick').textContent='No se pudo cargar el mapa. Revisa la conexión.';return}
+  pm=L.map('pick').setView([40,-3.7],5);
+  tiles().addTo(pm);
+  pm.on('click',e=>setStart(e.latlng.lat,e.latlng.lng,false));
+}
+function setStart(lat,lon,zoom){
+  st.start={lat,lon};
+  if(pm){
+    if(!pmk){pmk=L.marker([lat,lon],{draggable:true,icon:pin('start')}).addTo(pm);pmk.on('dragend',()=>{const p=pmk.getLatLng();setStart(p.lat,p.lng,false)})}
+    else pmk.setLatLng([lat,lon]);
+    if(zoom)pm.setView([lat,lon],12);
+  }
+  $('#startTxt').textContent=`Salida fijada en ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+  save();refreshWind(true);
+}
+function gps(){
+  if(!navigator.geolocation){toast('Este navegador no da la ubicación. Toca el mapa.');return}
+  $('#gps').disabled=true;
+  navigator.geolocation.getCurrentPosition(
+    p=>{$('#gps').disabled=false;setStart(p.coords.latitude,p.coords.longitude,true)},
+    ()=>{$('#gps').disabled=false;toast('No se pudo obtener la ubicación. Toca el mapa para fijar la salida.')},
+    {enableHighAccuracy:true,timeout:12000});
+}
+
+/* ================= Viento (Open-Meteo) ================= */
+function depart(){
+  const [h,m]=($('#time').value||'09:00').split(':').map(Number);
+  const d=new Date();d.setDate(d.getDate()+ +$('#day').value);d.setHours(h,m||0,0,0);return d;
+}
+const isoHour=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+let wxToken=0;
+async function refreshWind(newLoc){
+  if(!st.start)return;
+  const key=st.start.lat.toFixed(1)+','+st.start.lon.toFixed(1);
+  if(newLoc||key!==st.fcKey||!st.forecast){
+    const tk=++wxToken;
+    $('#wline').textContent='Leyendo la previsión…';
+    try{
+      const u=`${WX_API}?latitude=${st.start.lat.toFixed(4)}&longitude=${st.start.lon.toFixed(4)}`+
+        `&hourly=temperature_2m,precipitation_probability,wind_speed_10m,wind_direction_10m,wind_gusts_10m`+
+        `&daily=sunrise,sunset&wind_speed_unit=kmh&timezone=auto&forecast_days=3`;
+      const r=await fetch(u);if(!r.ok)throw new Error('wx');
+      const j=await r.json();if(tk!==wxToken)return;
+      st.forecast=j;st.fcKey=key;
+    }catch(e){st.forecast=null;st.wind=null;renderWind(null,'No se pudo leer la previsión de viento. Revisa la conexión.');return}
+  }
+  updateWind();
+}
+function windFor(fc,dep,durH){
+  const H=fc.hourly,t=H.time,i0=t.indexOf(isoHour(dep));
+  if(i0<0)return null;
+  const n=Math.max(1,Math.ceil(durH+dep.getMinutes()/60));
+  let e=0,nn=0,g=0,p=0,tmin=99,tmax=-99,ts=0,c=0;
+  for(let k=0;k<n&&i0+k<t.length;k++){
+    const i=i0+k,s=H.wind_speed_10m[i],d=H.wind_direction_10m[i];
+    if(s==null||d==null)continue;
+    const to=rad(d+180);e+=s*Math.sin(to);nn+=s*Math.cos(to);
+    g=Math.max(g,H.wind_gusts_10m[i]||0);p=Math.max(p,H.precipitation_probability[i]||0);
+    const tt=H.temperature_2m[i];tmin=Math.min(tmin,tt);tmax=Math.max(tmax,tt);ts+=tt;c++;
+  }
+  if(!c)return null;
+  e/=c;nn/=c;
+  const speed=Math.hypot(e,nn),to=norm(deg(Math.atan2(e,nn)));
+  return {speed,to,from:norm(to+180),gust:g,rain:p,tmin,tmax,t:ts/c};
+}
+function updateWind(){
+  if(!st.forecast)return;
+  const durH=(+$('#km').value)/(+$('#spd').value);
+  const w=windFor(st.forecast,depart(),durH);
+  if(!w){st.wind=null;renderWind(null,'Sin previsión para esa hora. La previsión llega a unos 3 días.');return}
+  st.wind=w;renderWind(w);
+}
+function renderWind(w,msg){
+  const arrow=$('#arrow');
+  if(!w){arrow.setAttribute('opacity','.25');$('#wspd').textContent='–';$('#wline').textContent=msg||'Marca la salida para ver el viento';$('#wsub').textContent='';return}
+  arrow.setAttribute('opacity','1');
+  arrow.setAttribute('transform',`rotate(${w.speed<2?0:w.to.toFixed(0)} 70 70)`);
+  $('#wspd').textContent=Math.round(w.speed);
+  $('#wline').textContent=w.speed<2?'Calma':`Viento del ${cardinal(w.from)} (${Math.round(w.from)}°)`;
+  $('#wsub').textContent=`Rachas ${Math.round(w.gust)} km/h · ${Math.round(w.t)} °C · lluvia ${Math.round(w.rain)} %`;
+}
+
+/* ================= Rutas (Valhalla) ================= */
+const VT={9:'Slight Right',10:'Right',11:'Sharp Right',12:'U-Turn',13:'U-Turn',14:'Sharp Left',15:'Left',16:'Slight Left',
+  18:'Slight Right',19:'Slight Left',20:'Slight Right',21:'Slight Left',23:'Slight Right',24:'Slight Left',26:'Generic'};
+const FLIP={'Left':'Right','Right':'Left','Slight Left':'Slight Right','Slight Right':'Slight Left','Sharp Left':'Sharp Right','Sharp Right':'Sharp Left','U-Turn':'U-Turn','Generic':'Generic'};
+const LAB={'Left':'Gira a la izquierda','Right':'Gira a la derecha','Slight Left':'Ligeramente a la izquierda','Slight Right':'Ligeramente a la derecha',
+  'Sharp Left':'Giro cerrado a la izquierda','Sharp Right':'Giro cerrado a la derecha','U-Turn':'Cambio de sentido','Generic':'Rotonda'};
+
+async function route(wps){
+  const body={
+    locations:wps.map((p,i)=>({lat:+p.lat.toFixed(6),lon:+p.lon.toFixed(6),type:(i===0||i===wps.length-1)?'break':'through'})),
+    costing:'bicycle',
+    costing_options:{bicycle:{bicycle_type:'Road',use_roads:0.6,use_hills:0.4,avoid_bad_surfaces:1}},
+    directions_options:{language:'es-ES',units:'kilometers'}
+  };
+  const url=VALHALLA+'?json='+encodeURIComponent(JSON.stringify(body));
+  let r=null;
+  for(let a=0;a<2;a++){
+    try{r=await fetch(url);if(r.ok)break}catch(e){r=null}
+    await sleep(700);
+  }
+  if(!r||!r.ok)throw new Error('el servidor de rutas no responde');
+  const j=await r.json();
+  let pts=[],cues=[];
+  j.trip.legs.forEach((lg,k)=>{
+    const s=decode(lg.shape),base=k===0?0:pts.length-1;
+    lg.maneuvers.forEach(m=>{
+      const t=VT[m.type];
+      if(t)cues.push({idx:base+m.begin_shape_index,type:t,name:(m.street_names&&m.street_names[0])||LAB[t]});
+    });
+    pts=k===0?s:pts.concat(s.slice(1));
+  });
+  if(pts.length<2)throw new Error('ruta vacía');
+  return {pts,cues};
+}
+
+function score(P,C,w){
+  const tot=C[C.length-1],half=tot/2;
+  let s=0,sw=0,t2=0,l2=0,h1=0,l1=0;
+  for(let i=0;i<P.length-1;i++){
+    const len=C[i+1]-C[i];if(len<=0)continue;
+    const tail=w.speed*Math.cos(rad(bearing(P[i],P[i+1])-w.to));
+    const second=(C[i]+C[i+1])/2>=half,wt=second?1:0.35; // la vuelta pesa más que la ida
+    s+=wt*tail*len;sw+=wt*len;
+    if(second){l2+=len;if(tail>=2)t2+=len}else{l1+=len;if(tail<=-2)h1+=len}
+  }
+  return {score:s/(sw||1),tailHalf:l2?t2/l2:0,headFirst:l1?h1/l1:0};
+}
+
+function finish(c,res,ida,w){
+  let pts=res.pts,cues=res.cues.slice();
+  const n0=res.pts.length;
+  if(ida){
+    pts=pts.concat(pts.slice(0,-1).reverse());
+    cues.push({idx:n0-1,type:'U-Turn',name:LAB['U-Turn']});
+    res.cues.slice().reverse().forEach(q=>{const t=FLIP[q.type];cues.push({idx:2*n0-2-q.idx,type:t,name:LAB[t]})});
+  }
+  const cum=cumul(pts),sc=score(pts,cum,w);
+  return {cand:c,ida,pts,cues,cum,n0,total:cum[cum.length-1],...sc};
+}
+
+async function findRoute(K,ida,w,prog){
+  const S=st.start;
+  const mk=c=>{
+    if(ida)return [S,dest(S.lat,S.lon,c.brg,c.r)];
+    const A=dest(S.lat,S.lon,c.brg-35,c.r),B=dest(S.lat,S.lon,c.brg+35,c.r);
+    return c.o?[S,B,A,S]:[S,A,B,S];
+  };
+  const r0=ida?K/2.6:K/4.09;
+  const cands=[];
+  if(ida)[-60,-30,0,30,60].forEach(d=>cands.push({brg:norm(w.from+d),r:r0}));
+  else for(let b=0;b<360;b+=45)for(const o of[0,1])cands.push({brg:b,o,r:r0});
+  const planned=cands.length+3;let done=0;
+  const p1=(await pool(cands,4,async c=>{const res=await route(mk(c));prog(++done,planned);return finish(c,res,ida,w)})).filter(Boolean);
+  if(!p1.length)throw new Error('no hay carreteras ciclables cerca de la salida o el servidor no responde');
+  const top=p1.slice().sort((a,b)=>b.score-a.score).slice(0,3);
+  const p2=(await pool(top,3,async x=>{
+    const c2={...x.cand,r:x.cand.r*(K/x.total)};
+    const res=await route(mk(c2));prog(++done,planned);return finish(c2,res,ida,w);
+  })).filter(Boolean);
+  const all=p1.concat(p2);
+  const ok=all.filter(x=>Math.abs(x.total-K)/K<=0.12);
+  const pool2=ok.length?ok:[all.slice().sort((a,b)=>Math.abs(a.total-K)-Math.abs(b.total-K))[0]];
+  return pool2.sort((a,b)=>b.score-a.score)[0];
+}
+
+/* ================= Altitud (Open-Meteo) ================= */
+async function elevation(r){
+  try{
+    const base=r.ida?r.pts.slice(0,r.n0):r.pts,cb=cumul(base),tot=cb[cb.length-1];
+    const N=Math.min(200,base.length),idx=[];let j=0;
+    for(let s=0;s<N;s++){const t=tot*s/(N-1);while(j<base.length-1&&cb[j]<t)j++;if(!idx.length||idx[idx.length-1]!==j)idx.push(j)}
+    const el=[];
+    for(let a=0;a<idx.length;a+=100){
+      const c=idx.slice(a,a+100);
+      const u=`${ELEV_API}?latitude=${c.map(i=>base[i][0].toFixed(4)).join(',')}&longitude=${c.map(i=>base[i][1].toFixed(4)).join(',')}`;
+      const resp=await fetch(u);if(!resp.ok)throw new Error('elev');
+      el.push(...(await resp.json()).elevation);
+    }
+    const ev=new Array(base.length);
+    for(let s=0;s<idx.length-1;s++){
+      const i0=idx[s],i1=idx[s+1];
+      for(let i=i0;i<=i1;i++){const f=(cb[i]-cb[i0])/((cb[i1]-cb[i0])||1);ev[i]=el[s]+f*(el[s+1]-el[s])}
+    }
+    return r.ida?ev.concat(ev.slice(0,-1).reverse()):ev;
+  }catch(e){return null}
+}
+function gain(E,C){
+  const s=[];let last=-1;
+  for(let i=0;i<E.length;i++){if(C[i]-last>=0.4||i===E.length-1){s.push(E[i]);last=C[i]}}
+  const m=s.map((v,i)=>{const a=s[Math.max(0,i-1)],b=s[Math.min(s.length-1,i+1)];return (a+v+b)/3});
+  let g=0;for(let i=1;i<m.length;i++){const d=m[i]-m[i-1];if(d>0)g+=d}
+  return g;
+}
+
+/* ================= Calcular y pintar ================= */
+async function calc(){
+  if(!st.start){toast('Fija primero el punto de salida.');return}
+  if(!st.wind){await refreshWind(false)}
+  if(!st.wind){toast('Hace falta la previsión de viento para elegir el recorrido.');return}
+  const K=+$('#km').value,ida=kind()==='ida';
+  busy(true,'Probando recorridos…');
+  try{
+    const best=await findRoute(K,ida,st.wind,(a,b)=>busy(true,`Probando recorridos ${a} de ${b}…`));
+    busy(true,'Midiendo el desnivel…');
+    best.elev=await elevation(best);
+    best.up=best.elev?gain(best.elev,best.cum):null;
+    best.K=K;best.dep=depart();best.spd=+$('#spd').value;best.w=st.wind;
+    st.route=best;
+    show('s2',true);
+    requestAnimationFrame(()=>renderRoute());
+  }catch(err){
+    toast('No se pudo calcular: '+(err.message||'error de red'),7000);
+  }finally{busy(false)}
+}
+
+let rm,rl;
+function renderRoute(){
+  const r=st.route;if(!r)return;
+  const w=r.w,durH=r.total/r.spd,arr=new Date(r.dep.getTime()+durH*3600e3);
+  $('#title').textContent=(r.ida?'Ida y vuelta':'Circular')+' · '+Math.round(r.total)+' km';
+  $('#stKm').textContent=r.total.toFixed(0);
+  $('#stUp').textContent=r.up==null?'–':Math.round(r.up)+' m';
+  $('#stTime').textContent=fmtTime(durH);
+  $('#stArr').textContent=hhmm(arr);
+  if(w.speed<8)$('#windSum').textContent=`Viento flojo (${Math.round(w.speed)} km/h): casi no influye, así que el recorrido apenas depende de él.`;
+  else $('#windSum').innerHTML=`Viento del ${cardinal(w.from)} a ${Math.round(w.speed)} km/h. En la mitad final llevas viento a favor en el <b>${Math.round(r.tailHalf*100)} %</b> del tramo; en la mitad inicial, de cara en el <b>${Math.round(r.headFirst*100)} %</b>.`;
+  drawMap(r);drawAlt(r);drawWarns(r,arr);
+}
+function drawMap(r){
+  if(typeof L==='undefined')return;
+  if(!rm){rm=L.map('map');tiles().addTo(rm);rl=L.layerGroup().addTo(rm)}
+  rm.invalidateSize();rl.clearLayers();
+  const P=r.pts,C=r.cum,w=r.w;let i=0;
+  while(i<P.length-1){
+    let j=i+1;while(j<P.length-1&&C[j]-C[i]<0.3)j++;
+    const tail=w.speed*Math.cos(rad(bearing(P[i],P[j])-w.to));
+    const col=tail>=3?'#12906B':tail<=-3?'#D9485F':'#6C7F91';
+    L.polyline(P.slice(i,j+1),{color:col,weight:5,opacity:.95,lineCap:'round'}).addTo(rl);
+    i=j;
+  }
+  L.marker(P[0],{icon:pin('start')}).addTo(rl);
+  const mid=r.ida?r.n0-1:C.findIndex(c=>c>=r.total/2);
+  L.marker(P[mid],{icon:pin('mid')}).addTo(rl);
+  rm.fitBounds(L.latLngBounds(P),{padding:[20,20]});
+}
+function drawAlt(r){
+  const cv=$('#alt'),dpr=window.devicePixelRatio||1,W=cv.clientWidth||320,H=150;
+  cv.width=W*dpr;cv.height=H*dpr;
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const cs=getComputedStyle(document.body),ink=cs.getPropertyValue('--mut').trim()||'#5A6F82',sea=cs.getPropertyValue('--sea').trim()||'#1B5E9B',line=cs.getPropertyValue('--line').trim()||'#ccc';
+  g.font='12px Barlow, sans-serif';g.fillStyle=ink;
+  if(!r.elev){g.fillText('No se pudo leer la altitud. El GPX saldrá sin ella.',8,H/2);return}
+  const E=r.elev,C=r.cum,tot=r.total;
+  let mn=Infinity,mx=-Infinity;for(const e of E){if(e<mn)mn=e;if(e>mx)mx=e}
+  if(mx-mn<40){const m=(mx+mn)/2;mn=m-20;mx=m+20}
+  const L0=36,R0=8,T0=8,B0=22;
+  const x=d=>L0+(W-L0-R0)*d/tot,y=e=>H-B0-(H-B0-T0)*(e-mn)/(mx-mn);
+  g.strokeStyle=line;g.lineWidth=1;
+  [mn,(mn+mx)/2,mx].forEach(v=>{g.beginPath();g.moveTo(L0,y(v));g.lineTo(W-R0,y(v));g.stroke();g.textAlign='right';g.fillText(Math.round(v)+' m',L0-4,y(v)+4)});
+  g.beginPath();g.moveTo(x(0),y(E[0]));
+  const step=Math.max(1,Math.floor(E.length/400));
+  for(let i=step;i<E.length;i+=step)g.lineTo(x(C[i]),y(E[i]));
+  g.lineTo(x(tot),y(E[E.length-1]));
+  g.strokeStyle=sea;g.lineWidth=2;g.stroke();
+  g.lineTo(x(tot),H-B0);g.lineTo(x(0),H-B0);g.closePath();g.globalAlpha=.16;g.fillStyle=sea;g.fill();g.globalAlpha=1;
+  g.setLineDash([4,4]);g.strokeStyle=ink;g.beginPath();g.moveTo(x(tot/2),T0);g.lineTo(x(tot/2),H-B0);g.stroke();g.setLineDash([]);
+  g.fillStyle=ink;g.textAlign='center';
+  g.fillText('0',x(0)+4,H-6);g.fillText(r.ida?'giro':'mitad',x(tot/2),H-6);g.fillText(Math.round(tot)+' km',x(tot)-14,H-6);
+}
+function drawWarns(r,arr){
+  const w=r.w,L=[],fc=st.forecast,dayI=+$('#day').value;
+  if(w.rain>=40)L.push(['warn',`Probabilidad de lluvia de hasta el ${Math.round(w.rain)} % durante la salida.`]);
+  else if(w.rain>=20)L.push(['info',`Algo de probabilidad de lluvia (hasta ${Math.round(w.rain)} %).`]);
+  if(w.gust>=45)L.push(['warn',`Rachas de hasta ${Math.round(w.gust)} km/h. Cuidado en tramos expuestos y en bajadas.`]);
+  if(w.speed>=25)L.push(['warn',`Viento medio fuerte (${Math.round(w.speed)} km/h). El tramo de cara se va a notar mucho.`]);
+  if(w.tmin<=3)L.push(['warn',`Mínima de ${Math.round(w.tmin)} °C. Puede haber hielo en zonas de sombra.`]);
+  if(w.tmax>=32)L.push(['warn',`Máxima de ${Math.round(w.tmax)} °C. Lleva agua de sobra.`]);
+  try{
+    const ss=new Date(fc.daily.sunset[dayI]),sr=new Date(fc.daily.sunrise[dayI]);
+    if(arr.getTime()>ss.getTime()-15*60e3)L.push(['warn',`Llegarías sobre las ${hhmm(arr)} y el sol se pone a las ${hhmm(ss)}. Lleva luces.`]);
+    if(r.dep.getTime()<sr.getTime())L.push(['warn',`Sales antes del amanecer (${hhmm(sr)}). Lleva luces.`]);
+  }catch(e){}
+  if(w.speed>=10&&r.tailHalf<0.5)L.push(['info',`Con esta zona y distancia, solo el ${Math.round(r.tailHalf*100)} % de la mitad final va con viento a favor. Prueba otra distancia u otra hora.`]);
+  if(Math.abs(r.total-r.K)/r.K>0.08)L.push(['info',`La distancia real es de ${r.total.toFixed(0)} km (pediste ${r.K}). Las carreteras de la zona no dan una distancia más exacta.`]);
+  L.push(['info','Se buscan solo carreteras asfaltadas con datos de OpenStreetMap. Mira el mapa antes de salir: algún tramo podría no estar bien etiquetado.']);
+  $('#warns').innerHTML='';
+  L.forEach(([c,t])=>{const li=document.createElement('li');li.className=c;li.textContent=t;$('#warns').appendChild(li)});
+}
+
+/* ================= GPX ================= */
+const xml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function buildGPX(r){
+  const nm=`Viento en popa ${Math.round(r.total)} km`;
+  const d=r.dep;
+  const desc=`${r.ida?'Ida y vuelta':'Circular'} ${r.total.toFixed(1)} km. Viento del ${cardinal(r.w.from)} a ${Math.round(r.w.speed)} km/h. Salida ${hhmm(d)}.`;
+  let o='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Viento en popa" xmlns="http://www.topografix.com/GPX/1/1">\n';
+  o+=`<metadata><name>${xml(nm)}</name><desc>${xml(desc)}</desc><time>${new Date().toISOString()}</time></metadata>\n`;
+  r.cues.forEach(c=>{
+    const p=r.pts[c.idx];if(!p)return;
+    const e=r.elev?`<ele>${r.elev[c.idx].toFixed(1)}</ele>`:'';
+    o+=`<wpt lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}">${e}<name>${xml(c.name.slice(0,30))}</name><sym>${c.type}</sym><type>${c.type}</type></wpt>\n`;
+  });
+  o+=`<trk><name>${xml(nm)}</name><trkseg>\n`;
+  r.pts.forEach((p,i)=>{
+    const e=r.elev?`<ele>${r.elev[i].toFixed(1)}</ele>`:'';
+    o+=`<trkpt lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}">${e}</trkpt>\n`;
+  });
+  return o+'</trkseg></trk>\n</gpx>\n';
+}
+function download(){
+  const r=st.route;if(!r)return;
+  const d=r.dep,f=`viento-${Math.round(r.total)}km-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.gpx`;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([buildGPX(r)],{type:'application/gpx+xml'}));
+  a.download=f;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  toast(`GPX descargado: ${f}. Cópialo al Edge 530 (carpeta Garmin/NewFiles) o impórtalo como curso en Garmin Connect.`,9000);
+}
+
+/* ================= Arranque ================= */
+function init(){
+  const saved=loadSaved();
+  if(saved){
+    if(saved.km)$('#km').value=saved.km;
+    if(saved.spd)$('#spd').value=saved.spd;
+    if(saved.kind==='ida')$('#k2').checked=true;
+  }
+  $('#kmOut').textContent=$('#km').value+' km';
+  $('#spdOut').textContent=$('#spd').value+' km/h';
+  // día y hora por defecto: la próxima hora en punto
+  const now=new Date(),nx=new Date(now.getTime()+3600e3);nx.setMinutes(0,0,0);
+  const dayOff=nx.getDate()!==now.getDate()?1:0;
+  const sel=$('#day');
+  ['Hoy','Mañana'].forEach((t,i)=>{const d=new Date();d.setDate(d.getDate()+i);sel.add(new Option(`${t} · ${d.toLocaleDateString('es-ES',{weekday:'short',day:'numeric'})}`,i))});
+  {const d=new Date();d.setDate(d.getDate()+2);sel.add(new Option(d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric'}),2))}
+  sel.value=dayOff;$('#time').value=`${pad(nx.getHours())}:00`;
+
+  initPick();
+  if(saved&&saved.start)setStart(saved.start.lat,saved.start.lon,true);
+  else if(navigator.permissions&&navigator.permissions.query){
+    navigator.permissions.query({name:'geolocation'}).then(p=>{if(p.state==='granted')gps()}).catch(()=>{});
+  }
+
+  $('#gps').onclick=gps;
+  $('#calc').onclick=calc;
+  $('#ok').onclick=download;
+  $('#km').oninput=()=>{$('#kmOut').textContent=$('#km').value+' km';save();updateWind()};
+  $('#spd').oninput=()=>{$('#spdOut').textContent=$('#spd').value+' km/h';save();updateWind()};
+  $('#day').onchange=updateWind;
+  $('#time').onchange=updateWind;
+  document.querySelectorAll('input[name=kind]').forEach(i=>i.onchange=save);
+  window.addEventListener('resize',()=>{if($('#s2').classList.contains('on')&&st.route)drawAlt(st.route)});
+  if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+init();
+})();
+</script>
+</body>
+</html>
