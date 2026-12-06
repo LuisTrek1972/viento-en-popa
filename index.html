@@ -267,6 +267,7 @@ select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid v
   <div class="sec2">
     <h2>Perfil de altitud</h2>
     <canvas id="alt" aria-label="Perfil de altitud del recorrido"></canvas>
+    <small id="altErr" style="display:block;color:var(--mut);margin-top:8px"></small>
     <button id="altRetry" class="btn sec" type="button" hidden style="margin-top:10px">Reintentar altitud</button>
     <div class="leg"><span><i style="background:var(--tail)"></i>viento a favor</span><span><i style="background:var(--head)"></i>viento de cara</span><span><i style="background:#6C7F91"></i>cruzado o flojo</span></div>
   </div>
@@ -430,10 +431,10 @@ const NOWIND={speed:0,to:0,from:0,gust:null,rain:0,tmin:0,tmax:0,t:0,none:true};
 const TZ=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}})();
 function cacheGet(key){try{const c=JSON.parse(localStorage.getItem('vepfc')||'null');if(c&&c.key===key&&Date.now()-c.t<3*3600e3)return c}catch(e){}return null}
 function cachePut(key,data,src){try{localStorage.setItem('vepfc',JSON.stringify({key,t:Date.now(),data,src}))}catch(e){}}
-async function fget(url,ms=7000){
+async function fget(url,ms=7000,init){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
   try{
-    const r=await fetch(url,{signal:c.signal});
+    const r=await fetch(url,{...(init||{}),signal:c.signal});
     if(!r.ok){const e=new Error('http');e.status=r.status;throw e}
     return await r.json();
   }finally{clearTimeout(t)}
@@ -684,27 +685,55 @@ async function surfaceInfo(r){
   return null;
 }
 
-/* ================= Altitud (Open-Meteo, con respaldo OpenTopoData) ================= */
-let elevBusy=0,elevDownUntil=0,omDownUntil=0;
+/* ================= Altitud: varios proveedores en cadena ================= */
+const okArr=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(v=>typeof v==='number'&&isFinite(v));
+let otdLast=0;
+const ELEV_PROVIDERS=[
+  {name:'Open-Meteo',fn:async(la,lo)=>(await fget(`${ELEV_API}?latitude=${la.join(',')}&longitude=${lo.join(',')}`)).elevation},
+  {name:'OpenTopoData',fn:async(la,lo)=>{
+    const w=otdLast+1100-Date.now();if(w>0)await sleep(w); // este servicio pide 1 petición por segundo
+    otdLast=Date.now();
+    return ((await fget('https://api.opentopodata.org/v1/srtm90m?locations='+la.map((x,i)=>x+','+lo[i]).join('|'))).results||[]).map(r=>r.elevation);
+  }},
+  {name:'Open-Elevation',fn:async(la,lo)=>((await fget('https://api.open-elevation.com/api/v1/lookup?locations='+la.map((x,i)=>x+','+lo[i]).join('|'),9000)).results||[]).map(r=>r.elevation)},
+  {name:'Valhalla',fn:async(la,lo)=>(await fget('https://valhalla1.openstreetmap.de/height',9000,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({shape:la.map((x,i)=>({lat:+x,lon:+lo[i]})),range:false})})).height}
+];
+const provDown={};            // proveedor -> hasta cuándo no insistir
+let lastElevErrs=[];
+function resetElevProviders(){Object.keys(provDown).forEach(k=>delete provDown[k])}
+async function elevFromProviders(la,lo){
+  const errs=[];
+  for(const p of ELEV_PROVIDERS){
+    if(provDown[p.name]&&Date.now()<provDown[p.name]){errs.push(`${p.name}: sin respuesta hace poco`);continue}
+    try{
+      const arr=await p.fn(la,lo);
+      if(!okArr(arr,la.length))throw bad();
+      delete provDown[p.name];
+      return arr;
+    }catch(e){errs.push(`${p.name}: ${errTxt(e)}`);provDown[p.name]=Date.now()+60000}
+  }
+  lastElevErrs=errs;
+  const e=new Error('elev');e.errs=errs;throw e;
+}
+// Memoria de alturas ya pedidas (evita repetir peticiones si recalculas la misma zona)
+let elevCache={};try{elevCache=JSON.parse(localStorage.getItem('vepel')||'{}')||{}}catch(e){elevCache={}}
+function saveElevCache(){
+  try{
+    const k=Object.keys(elevCache);
+    if(k.length>8000){const keep={};k.slice(-4000).forEach(x=>keep[x]=elevCache[x]);elevCache=keep}
+    localStorage.setItem('vepel',JSON.stringify(elevCache));
+  }catch(e){}
+}
+let elevBusy=0;
 async function elevLimit(fn){while(elevBusy>=2)await sleep(150);elevBusy++;try{return await fn()}finally{elevBusy--}}
 async function elevChunk(lats,lons){
-  if(Date.now()<elevDownUntil)throw new Error('elev');
-  if(Date.now()>=omDownUntil){
-    for(let a=0;a<2;a++){
-      try{
-        const r=await fetch(`${ELEV_API}?latitude=${lats.join(',')}&longitude=${lons.join(',')}`);
-        if(r.ok){const j=await r.json();if(Array.isArray(j.elevation)&&j.elevation.length===lats.length&&j.elevation.every(v=>v!=null))return j.elevation}
-      }catch(e){}
-      await sleep(800);
-    }
-    omDownUntil=Date.now()+60000; // si Open-Meteo no responde, usar directamente el respaldo durante un minuto
-  }
-  try{
-    const r=await fetch('https://api.opentopodata.org/v1/srtm90m?locations='+lats.map((la,i)=>la+','+lons[i]).join('|'));
-    if(r.ok){const j=await r.json(),e=(j.results||[]).map(x=>x.elevation);if(e.length===lats.length&&e.every(v=>v!=null))return e}
-  }catch(e){}
-  elevDownUntil=Date.now()+60000; // si falla todo, no insistir durante un minuto
-  throw new Error('elev');
+  const out=new Array(lats.length),miss=[];
+  lats.forEach((la,i)=>{const v=elevCache[la+','+lons[i]];if(typeof v==='number')out[i]=v;else miss.push(i)});
+  if(!miss.length)return out;
+  const got=await elevFromProviders(miss.map(i=>lats[i]),miss.map(i=>lons[i]));
+  miss.forEach((i,k)=>{out[i]=got[k];elevCache[lats[i]+','+lons[i]]=Math.round(got[k]*10)/10});
+  saveElevCache();
+  return out;
 }
 async function elevation(r,pts){
   try{
@@ -722,8 +751,9 @@ async function elevation(r,pts){
       const i0=idx[s],i1=idx[s+1];
       for(let i=i0;i<=i1;i++){const f=(cb[i]-cb[i0])/((cb[i1]-cb[i0])||1);ev[i]=el[s]+f*(el[s+1]-el[s])}
     }
+    r.elevErr='';
     return r.ida?ev.concat(ev.slice(0,-1).reverse()):ev;
-  }catch(e){return null}
+  }catch(e){r.elevErr=(e.errs||lastElevErrs||[]).join(' · ');return null}
 }
 function gain(E,C){
   const s=[];let last=-1;
@@ -930,7 +960,7 @@ $('#pvSel').onclick=()=>{pendingSel=pvIdx;history.back()};
 async function ensureElev(r){
   if(r.elev)return;
   busy(true,'Midiendo el desnivel…');
-  try{elevDownUntil=0;omDownUntil=0;r.elev=await elevation(r);r.up=r.elev?gain(r.elev,r.cum):null}finally{busy(false)}
+  try{resetElevProviders();r.elev=await elevation(r);r.up=r.elev?gain(r.elev,r.cum):null}finally{busy(false)}
 }
 async function selectRoute(i){
   const r=st.routes[i];
@@ -970,6 +1000,7 @@ function renderRoute(){
     rm.invalidateSize();drawRoute(rm,rl,r,{arrows:true,wind:true});
   }
   $('#altRetry').hidden=!!r.elev;
+  $('#altErr').textContent=r.elev?'':(r.elevErr?'No respondió ningún servicio de altitud. '+r.elevErr:'');
   drawAlt(r);drawWarns(r,arr);
 }
 function drawAlt(r){
