@@ -52,6 +52,13 @@ button,input,select{font:inherit;color:inherit}
 #wline{font-weight:600;font-size:17px;margin-top:2px}
 #wsub{color:var(--bandmut);font-size:14px;margin-top:2px}
 .hint{margin:10px 0 0;color:var(--bandmut);font-size:13px}
+#wFail{margin-top:12px}
+.linkbtn{background:none;border:1px solid var(--bandmut);color:var(--bandink);border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+.mw{margin-top:10px;color:var(--bandink)}
+.mw summary{cursor:pointer;font-weight:600;padding:4px 0}
+.mwrow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:8px}
+.mwrow label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--bandmut)}
+.mwrow select,.mwrow input{height:40px;width:86px;padding:0 8px;border-radius:8px;border:1px solid var(--bandmut);background:var(--card);color:var(--ink)}
 
 .row{padding:16px 20px;border-bottom:1px solid var(--line)}
 .row>label,.row .lab{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;margin-bottom:8px}
@@ -91,6 +98,7 @@ select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid v
 .os{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;flex:1}
 .os b{display:block;font-size:22px;font-weight:700;line-height:1.1}
 .os small{color:var(--mut);font-size:12.5px}
+.surf{display:block;margin-top:12px;color:var(--mut);font-size:13.5px}
 .opt-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 
 /* ---- pantalla 3: detalle ---- */
@@ -153,6 +161,18 @@ select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid v
         <div id="wline">Marca la salida para ver el viento</div>
         <div id="wsub"></div>
       </div>
+    </div>
+    <div id="wFail" hidden>
+      <button id="wRetry" type="button" class="linkbtn">Reintentar</button>
+      <details class="mw"><summary>Introducir el viento a mano</summary>
+        <div class="mwrow">
+          <label>Viento del
+            <select id="mwDir"><option value="0">N</option><option value="45">NE</option><option value="90">E</option><option value="135">SE</option><option value="180">S</option><option value="225" selected>SO</option><option value="270">O</option><option value="315">NO</option></select>
+          </label>
+          <label>km/h <input id="mwSpd" type="number" min="0" max="90" value="15" inputmode="numeric"></label>
+          <button id="mwOk" type="button" class="linkbtn">Usar</button>
+        </div>
+      </details>
     </div>
     <p class="hint">Viento previsto durante tu salida. La flecha marca hacia dónde sopla. Solo informa: los recorridos los elige la app.</p>
   </div>
@@ -226,6 +246,11 @@ select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid v
 <main id="s3" class="screen">
   <div class="bar"><button id="back3" type="button" aria-label="Volver a las opciones">‹ Opciones</button><span id="title">Recorrido</span></div>
   <div id="map" aria-label="Mapa del recorrido"></div>
+  <div class="pvleg">
+    <span><svg viewBox="0 0 24 24" class="rarrow" aria-hidden="true"><path d="M12 2 L20 20 L12 15 L4 20 Z"/></svg>sentido de la ruta</span>
+    <span><svg viewBox="0 0 24 24" class="warrow" aria-hidden="true"><path d="M12 1 L19 10 H14 V23 H10 V10 H5 Z"/></svg>hacia dónde sopla el viento</span>
+    <span><i style="background:var(--tail)"></i>a favor</span><span><i style="background:var(--head)"></i>de cara</span><span><i style="background:#6C7F91"></i>cruzado</span>
+  </div>
   <div class="stats">
     <div class="stat"><b id="stKm">–</b><small>km</small></div>
     <div class="stat"><b id="stUp">–</b><small>desnivel +</small></div>
@@ -277,6 +302,7 @@ select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid v
 /* ================= Ajustes ================= */
 // Servidor público de rutas (Valhalla de FOSSGIS). Si algún día deja de funcionar, cambia esta URL.
 const VALHALLA='https://valhalla1.openstreetmap.de/route';
+const VALHALLA_TA='https://valhalla1.openstreetmap.de/trace_attributes';
 const ELEV_API='https://api.open-meteo.com/v1/elevation';
 const WX_API='https://api.open-meteo.com/v1/forecast';
 
@@ -400,34 +426,130 @@ function depart(){
 }
 const isoHour=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
 let wxToken=0;
+const NOWIND={speed:0,to:0,from:0,gust:null,rain:0,tmin:0,tmax:0,t:0,none:true};
+const TZ=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}})();
+function cacheGet(key){try{const c=JSON.parse(localStorage.getItem('vepfc')||'null');if(c&&c.key===key&&Date.now()-c.t<3*3600e3)return c}catch(e){}return null}
+function cachePut(key,data,src){try{localStorage.setItem('vepfc',JSON.stringify({key,t:Date.now(),data,src}))}catch(e){}}
+async function fget(url,ms=7000){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+  try{
+    const r=await fetch(url,{signal:c.signal});
+    if(!r.ok){const e=new Error('http');e.status=r.status;throw e}
+    return await r.json();
+  }finally{clearTimeout(t)}
+}
+const errTxt=e=>e&&e.status?`error ${e.status}`:e&&e.name==='AbortError'?'sin respuesta':e&&e.bad?'datos no válidos':'sin conexión';
+const emptyFc=()=>({hourly:{time:[],wind_speed_10m:[],wind_direction_10m:[],wind_gusts_10m:[],temperature_2m:[],precipitation_probability:[]},daily:{sunrise:[],sunset:[]}});
+function pushH(H,time,ws,wd,gust,temp,rain){
+  H.time.push(time);H.wind_speed_10m.push(ws);H.wind_direction_10m.push(wd);H.wind_gusts_10m.push(gust);H.temperature_2m.push(temp);H.precipitation_probability.push(rain);
+}
+const bad=()=>{const e=new Error('bad');e.bad=true;return e};
+
+// Proveedor 1: Open-Meteo
+async function fetchOM(lat,lon){
+  const j=await fget(`${WX_API}?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}`+
+    `&hourly=temperature_2m,precipitation_probability,wind_speed_10m,wind_direction_10m,wind_gusts_10m`+
+    `&daily=sunrise,sunset&wind_speed_unit=kmh&timezone=${encodeURIComponent(TZ||'auto')}&forecast_days=3`);
+  if(!j||!j.hourly||!j.hourly.time)throw bad();
+  return j;
+}
+// Proveedor 2: MET Norway (viento en m/s; sin rachas ni probabilidad de lluvia: se estima con los mm previstos)
+async function fetchMET(lat,lon){
+  const j=await fget(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`);
+  const T=j&&j.properties&&j.properties.timeseries;
+  if(!Array.isArray(T)||!T.length)throw bad();
+  const F=emptyFc();
+  T.forEach((e,i)=>{
+    const d=new Date(e.time),det=e.data&&e.data.instant&&e.data.instant.details;
+    if(!det||det.wind_speed==null||det.wind_from_direction==null)return;
+    const nx=T[i+1]?new Date(T[i+1].time):null;
+    const span=nx?Math.min(Math.max(Math.round((nx-d)/3600e3),1),6):1; // tramos de 6 h al final de la previsión
+    const mm=e.data.next_1_hours&&e.data.next_1_hours.details?e.data.next_1_hours.details.precipitation_amount:
+      (e.data.next_6_hours&&e.data.next_6_hours.details?e.data.next_6_hours.details.precipitation_amount/6:0);
+    const rain=mm>=0.5?80:mm>=0.1?50:mm>0?25:0;
+    for(let k=0;k<span;k++)pushH(F.hourly,isoHour(new Date(d.getTime()+k*3600e3)),det.wind_speed*3.6,det.wind_from_direction,null,det.air_temperature,rain);
+  });
+  if(!F.hourly.time.length)throw bad();
+  return F;
+}
+// Proveedor 3: Bright Sky (datos del servicio meteorológico alemán, DWD)
+async function fetchBS(lat,lon){
+  const p2=n=>String(n).padStart(2,'0'),dd=n=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`};
+  const j=await fget(`https://api.brightsky.dev/weather?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&date=${dd(0)}&last_date=${dd(3)}&tz=${encodeURIComponent(TZ||'UTC')}&units=dwd&max_dist=100000`);
+  if(!j||!Array.isArray(j.weather)||!j.weather.length)throw bad();
+  const F=emptyFc();
+  j.weather.forEach(h=>{
+    if(h.wind_speed==null||h.wind_direction==null||!h.timestamp)return;
+    pushH(F.hourly,String(h.timestamp).slice(0,13)+':00',h.wind_speed,h.wind_direction,h.wind_gust_speed,h.temperature,h.precipitation_probability==null?(h.precipitation>0?60:0):h.precipitation_probability);
+  });
+  if(!F.hourly.time.length)throw bad();
+  return F;
+}
+// Proveedor 4: wttr.in (previsión cada 3 h; se reparte por horas)
+async function fetchWttr(lat,lon){
+  const j=await fget(`https://wttr.in/${lat.toFixed(3)},${lon.toFixed(3)}?format=j1`);
+  const F=emptyFc();
+  const t12=s=>{const m=/(\d+):(\d+)\s*(AM|PM)/i.exec(s||'');if(!m)return '00:00';let h=+m[1]%12;if(/pm/i.test(m[3]))h+=12;return pad(h)+':'+m[2]};
+  (j.weather||[]).forEach(day=>{
+    const ast=day.astronomy&&day.astronomy[0]||{};
+    F.daily.sunrise.push(day.date+'T'+t12(ast.sunrise));F.daily.sunset.push(day.date+'T'+t12(ast.sunset));
+    const hs=day.hourly||[];
+    for(let h=0;h<24;h++){
+      const b=hs.filter(x=>Math.floor(+x.time/100)<=h).pop()||hs[0];
+      if(!b)continue;
+      pushH(F.hourly,`${day.date}T${pad(h)}:00`,+b.windspeedKmph,+b.winddirDegree,+b.WindGustKmph,+b.tempC,+b.chanceofrain);
+    }
+  });
+  if(!F.hourly.time.length)throw bad();
+  return F;
+}
+const PROVIDERS=[{name:'Open-Meteo',fn:fetchOM},{name:'MET Norway',fn:fetchMET},{name:'Bright Sky',fn:fetchBS},{name:'wttr.in',fn:fetchWttr}];
+
 async function refreshWind(newLoc){
   if(!st.start)return;
   const key=st.start.lat.toFixed(1)+','+st.start.lon.toFixed(1);
   if(newLoc||key!==st.fcKey||!st.forecast){
     const tk=++wxToken;
+    $('#wFail').hidden=true;
     $('#wline').textContent='Leyendo la previsión…';
-    try{
-      const u=`${WX_API}?latitude=${st.start.lat.toFixed(4)}&longitude=${st.start.lon.toFixed(4)}`+
-        `&hourly=temperature_2m,precipitation_probability,wind_speed_10m,wind_direction_10m,wind_gusts_10m`+
-        `&daily=sunrise,sunset&wind_speed_unit=kmh&timezone=auto&forecast_days=3`;
-      const r=await fetch(u);if(!r.ok)throw new Error('wx');
-      const j=await r.json();if(tk!==wxToken)return;
-      st.forecast=j;st.fcKey=key;
-    }catch(e){st.forecast=null;st.wind=null;renderWind(null,'No se pudo leer la previsión de viento. Revisa la conexión.');return}
+    let res=cacheGet(key);const errs=[];
+    if(!res){
+      for(const p of PROVIDERS){
+        $('#wsub').textContent=`Probando ${p.name}…`;
+        try{res={data:await p.fn(st.start.lat,st.start.lon),src:p.name};break}catch(e){errs.push(`${p.name}: ${errTxt(e)}`)}
+        if(tk!==wxToken)return;
+      }
+      if(res)cachePut(key,res.data,res.src);
+    }
+    if(tk!==wxToken)return;
+    if(!res){
+      st.forecast=null;st.wind=null;
+      renderWind(null,'No se pudo leer la previsión de viento. Puedes reintentar, introducir el viento a mano o calcular sin viento.');
+      $('#wsub').textContent=errs.join(' · ');
+      $('#wFail').hidden=false;
+      return;
+    }
+    st.forecast=res.data;st.fcSrc=res.src;st.fcKey=key;
   }
   updateWind();
+}
+function manualWind(dirDeg,speed){
+  const from=norm(dirDeg);
+  st.forecast=null;st.fcSrc='';
+  st.wind={speed,to:norm(from+180),from,gust:null,rain:0,tmin:0,tmax:0,t:0,manual:true};
+  renderWind(st.wind);
 }
 function windFor(fc,dep,durH){
   const H=fc.hourly,t=H.time,i0=t.indexOf(isoHour(dep));
   if(i0<0)return null;
   const n=Math.max(1,Math.ceil(durH+dep.getMinutes()/60));
-  let e=0,nn=0,g=0,p=0,tmin=99,tmax=-99,ts=0,c=0;
+  let e=0,nn=0,g=null,p=0,tmin=99,tmax=-99,ts=0,c=0;
   for(let k=0;k<n&&i0+k<t.length;k++){
     const i=i0+k,s=H.wind_speed_10m[i],d=H.wind_direction_10m[i];
     if(s==null||d==null)continue;
     const to=rad(d+180);e+=s*Math.sin(to);nn+=s*Math.cos(to);
-    g=Math.max(g,H.wind_gusts_10m[i]||0);p=Math.max(p,H.precipitation_probability[i]||0);
-    const tt=H.temperature_2m[i];tmin=Math.min(tmin,tt);tmax=Math.max(tmax,tt);ts+=tt;c++;
+    const gv=H.wind_gusts_10m[i];if(gv!=null)g=Math.max(g==null?0:g,gv);p=Math.max(p,H.precipitation_probability[i]||0);
+    const tt=H.temperature_2m[i]==null?0:H.temperature_2m[i];tmin=Math.min(tmin,tt);tmax=Math.max(tmax,tt);ts+=tt;c++;
   }
   if(!c)return null;
   e/=c;nn/=c;
@@ -444,11 +566,16 @@ function updateWind(){
 function renderWind(w,msg){
   const arrow=$('#arrow');
   if(!w){arrow.setAttribute('opacity','.25');$('#wspd').textContent='–';$('#wline').textContent=msg||'Marca la salida para ver el viento';$('#wsub').textContent='';return}
+  $('#wFail').hidden=true;
   arrow.setAttribute('opacity','1');
   arrow.setAttribute('transform',`rotate(${w.speed<2?0:w.to.toFixed(0)} 70 70)`);
   $('#wspd').textContent=Math.round(w.speed);
   $('#wline').textContent=w.speed<2?'Calma':`Viento del ${cardinal(w.from)} (${Math.round(w.from)}°)`;
-  $('#wsub').textContent=`Rachas ${Math.round(w.gust)} km/h · ${Math.round(w.t)} °C · lluvia ${Math.round(w.rain)} %`;
+  if(w.manual){$('#wsub').textContent='Viento introducido a mano';return}
+  const parts=[];
+  if(w.gust!=null)parts.push(`Rachas ${Math.round(w.gust)} km/h`);
+  parts.push(`${Math.round(w.t)} °C`,`lluvia ${Math.round(w.rain)} %`);
+  $('#wsub').textContent=parts.join(' · ')+(st.fcSrc&&st.fcSrc!=='Open-Meteo'?` · previsión de respaldo (${st.fcSrc})`:'');
 }
 
 /* ================= Rutas (Valhalla) ================= */
@@ -467,7 +594,7 @@ function costing(m,t){
   }
   // Carretera: bici de carretera, vías secundarias y solo firmes asfaltados.
   const hills={sub:0.85,mix:0.4,flat:0.1}[t];
-  return {bicycle:{bicycle_type:'Road',use_roads:0.6,use_hills:hills,avoid_bad_surfaces:1}};
+  return {bicycle:{bicycle_type:'Road',use_roads:0.7,use_hills:hills,avoid_bad_surfaces:1}};
 }
 
 async function route(wps,cost){
@@ -523,6 +650,40 @@ function finish(c,res,ida,w){
   return {cand:c,ida,pts,cues,cum,n0,total:cum[cum.length-1],...sc};
 }
 
+/* ================= Firme (qué parte va sin asfaltar) ================= */
+function encodePoly(P){
+  let out='',pl=0,pn=0;
+  const f=v=>{v=v<0?~(v<<1):(v<<1);let s='';while(v>=32){s+=String.fromCharCode((32|(v&31))+63);v>>=5}return s+String.fromCharCode(v+63)};
+  for(const p of P){const a=Math.round(p[0]*1e6),b=Math.round(p[1]*1e6);out+=f(a-pl)+f(b-pn);pl=a;pn=b}
+  return out;
+}
+const UNPAVED=new Set(['compacted','dirt','gravel','path']);
+let surfFails=0;
+async function surfaceInfo(r){
+  if(surfFails>=3)return null; // si el servicio no responde, no insistir
+  const base=r.ida?r.pts.slice(0,r.n0):r.pts;
+  const cost={bicycle:{bicycle_type:'Mountain',use_roads:1,avoid_bad_surfaces:0}}; // permisivo, solo para medir
+  for(const match of ['edge_walk','map_snap']){
+    try{
+      const body={encoded_polyline:encodePoly(base),costing:'bicycle',costing_options:cost,shape_match:match,
+        filters:{attributes:['edge.length','edge.surface','edge.use','edge.unpaved'],action:'include'}};
+      const resp=await fetch(VALHALLA_TA,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)});
+      if(!resp.ok)continue;
+      const j=await resp.json();
+      if(!Array.isArray(j.edges)||!j.edges.length)continue;
+      let tot=0,bad=0;
+      j.edges.forEach(e=>{
+        const l=e.length||0,paved=String(e.surface||'').indexOf('paved')===0;
+        tot+=l;
+        if(e.unpaved===true||UNPAVED.has(e.surface)||(e.use==='track'&&!paved))bad+=l;
+      });
+      if(tot>0){surfFails=0;return {bad:bad/tot}}
+    }catch(e){}
+  }
+  surfFails++;
+  return null;
+}
+
 /* ================= Altitud (Open-Meteo, con respaldo OpenTopoData) ================= */
 let elevBusy=0,elevDownUntil=0,omDownUntil=0;
 async function elevLimit(fn){while(elevBusy>=2)await sleep(150);elevBusy++;try{return await fn()}finally{elevBusy--}}
@@ -545,10 +706,10 @@ async function elevChunk(lats,lons){
   elevDownUntil=Date.now()+60000; // si falla todo, no insistir durante un minuto
   throw new Error('elev');
 }
-async function elevation(r){
+async function elevation(r,pts){
   try{
     const base=r.ida?r.pts.slice(0,r.n0):r.pts,cb=cumul(base),tot=cb[cb.length-1];
-    const N=Math.min(100,base.length),idx=[];let j=0;
+    const N=Math.min(pts||100,base.length),idx=[];let j=0;
     for(let s=0;s<N;s++){const t=tot*s/(N-1);while(j<base.length-1&&cb[j]<t)j++;if(!idx.length||idx[idx.length-1]!==j)idx.push(j)}
     if(idx[idx.length-1]!==base.length-1)idx.push(base.length-1);
     const el=[];
@@ -577,7 +738,7 @@ function gain(E,C){
 function rankOf(r,K,t,m){
   let terrain=0;
   if(r.up!=null){
-    const g=Math.min(r.up/r.total,45),tg=m==='mtb'?18:12; // m de desnivel por km
+    const g=Math.min(1.5*r.up/r.total,45),tg=m==='mtb'?18:12; // m de desnivel por km (x1,5: la medida de baja resolución se queda corta)
     terrain=t==='sub'?g:t==='flat'?-g:-Math.abs(g-tg);
   }
   return r.score+0.35*terrain-15*Math.abs(r.total-K)/K;
@@ -599,12 +760,12 @@ async function findRoutes(K,ida,w,m,t,prog){
   };
   const r0=ida?K/(m==='mtb'?2.8:2.6):K/(m==='mtb'?4.4:4.09);
   const cands=[];
-  if(ida)[-60,-30,0,30,60].forEach(d=>cands.push({brg:norm(w.from+d),r:r0}));
+  if(ida)(w.none?[0,72,144,216,288]:[-60,-30,0,30,60].map(d=>norm(w.from+d))).forEach(b=>cands.push({brg:b,r:r0}));
   else for(let b=0;b<360;b+=45)for(const o of[0,1])cands.push({brg:b,o,r:r0});
   const evalCand=async c=>{
     const res=await route(mk(c),cost);
     const r=finish(c,res,ida,w);
-    r.elev=await elevation(r);
+    r.elev=await elevation(r,20); // baja resolución: solo para comparar rutas
     r.up=r.elev?gain(r.elev,r.cum):null;
     r.ok=Math.abs(r.total-K)/K<=0.12;
     r.rank=rankOf(r,K,t,m);
@@ -622,20 +783,38 @@ async function findRoutes(K,ida,w,m,t,prog){
     p2=(await pool(top,4,async x=>{try{return await evalCand({...x.cand,r:x.cand.r*(K/x.total)})}finally{prog(`Ajustando distancias ${++k} de ${top.length}…`)}})).filter(Boolean);
   }
   const all=p1.concat(p2).sort((a,b)=>(b.ok-a.ok)||(b.rank-a.rank));
-  return pickThree(all,ida);
+  // comprobar el firme de las mejores (una por dirección) y descartar en carretera las que llevan pistas sin asfaltar
+  const seenD=new Set(),uniq=[];
+  all.forEach(x=>{const k=Math.round(x.cand.brg);if(!seenD.has(k)){seenD.add(k);uniq.push(x)}});
+  const good=[],rejected=[];let pos=0,nv=0;
+  surfFails=0;
+  while(good.length<5&&pos<uniq.length){
+    const batch=uniq.slice(pos,pos+3);pos+=3;
+    await pool(batch,3,async x=>{try{x.surf=await surfaceInfo(x)}finally{prog(`Comprobando el firme (${++nv})…`)}});
+    batch.forEach(x=>{
+      if(x.surf){x.rank+=m==='mtb'?6*x.surf.bad:-10*x.surf.bad}
+      (m==='road'&&x.surf&&x.surf.bad>0.04?rejected:good).push(x);
+    });
+  }
+  if(good.length<3){rejected.sort((a,b)=>a.surf.bad-b.surf.bad);good.push(...rejected.slice(0,3-good.length))}
+  good.sort((a,b)=>(b.ok-a.ok)||(b.rank-a.rank));
+  return pickThree(good,ida);
 }
 
 /* ================= Calcular y pantalla de opciones ================= */
 async function calc(){
   if(!st.start){toast('Fija primero el punto de salida.');return}
   if(!st.wind){await refreshWind(false)}
-  if(!st.wind){toast('Hace falta la previsión de viento para elegir el recorrido.');return}
+  let w=st.wind;
+  if(!w){w=NOWIND;toast('Sin previsión de viento: calculo las rutas sin tenerlo en cuenta.',6000)}
   const K=+$('#km').value,ida=kind()==='ida',m=mode(),t=terr();
   busy(true,'Probando recorridos…');
   try{
-    const routes=await findRoutes(K,ida,st.wind,m,t,msg=>busy(true,msg));
+    const routes=await findRoutes(K,ida,w,m,t,msg=>busy(true,msg));
+    busy(true,'Midiendo el desnivel de las 3 opciones…');
+    await Promise.all(routes.map(async r=>{r.elev=await elevation(r,100);r.up=r.elev?gain(r.elev,r.cum):null}));
     const dep=depart(),spd=+$('#spd').value;
-    routes.forEach(r=>{r.K=K;r.dep=dep;r.spd=spd;r.w=st.wind;r.mode=m;r.terr=t});
+    routes.forEach(r=>{r.K=K;r.dep=dep;r.spd=spd;r.w=w;r.mode=m;r.terr=t});
     st.routes=routes;st.route=null;
     renderOptions();
     show('s2',true);
@@ -655,11 +834,17 @@ function thumb(r){
   const q=S.map((p,i)=>[(ox+(xs[i]-x0)*sc).toFixed(1),(oy+(ys[i]-y0)*sc).toFixed(1)]);
   return `<svg class="thumb" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${q.map(a=>a.join(',')).join(' ')}" fill="none" stroke="var(--sea)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${q[0][0]}" cy="${q[0][1]}" r="4" fill="#12906B" stroke="#fff" stroke-width="1.5"/></svg>`;
 }
+function surfLine(r){
+  if(!r.surf)return '';
+  const p=Math.round(r.surf.bad*100);
+  const t=r.mode==='mtb'?`Sin asfaltar: ${p} %`:(p>=1?`Con pistas sin asfaltar: ${p} %`:'Todo asfaltado');
+  return `<small class="surf">${t} (según OpenStreetMap)</small>`;
+}
 function renderOptions(){
   const R=st.routes,w=R[0].w;
   const head=`${MODE_NAME[R[0].mode]} · ${R[0].ida?'ida y vuelta':'circular'} · ${R[0].K} km · ${TERR_NAME[R[0].terr]}`;
-  const wtxt=w.speed<8?'viento flojo, casi no influye':`viento del ${cardinal(w.from)} a ${Math.round(w.speed)} km/h`;
-  $('#sum2').innerHTML=`<b>${head}</b><small>${wtxt}. Van de mejor a peor según el viento a favor en la vuelta y el desnivel que prefieres.</small>`;
+  const wtxt=w.none?'sin previsión de viento':w.speed<8?'viento flojo, casi no influye':`viento del ${cardinal(w.from)} a ${Math.round(w.speed)} km/h`;
+  $('#sum2').innerHTML=`<b>${head}</b><small>${wtxt}. Van de mejor a peor según ${w.none?'el desnivel que prefieres y el firme':'el viento a favor en la vuelta y el desnivel que prefieres'}.</small>`;
   const box=$('#opts');box.innerHTML='';
   R.forEach((r,i)=>{
     const calm=r.w.speed<8;
@@ -672,6 +857,7 @@ function renderOptions(){
           <div><b>${fmtTime(r.total/r.spd)}</b><small>tiempo estimado</small></div>
           <div><b>${calm?'–':Math.round(r.tailAll*100)+' %'}</b><small>${calm?'viento flojo':'a favor · vuelta '+Math.round(r.tailHalf*100)+' %'}</small></div>
         </div></div>
+      ${surfLine(r)}
       <div class="opt-btns"><button type="button" class="btn sec" data-pv="${i}">Previsualizar</button><button type="button" class="btn pri" data-sel="${i}">Seleccionar</button></div>`;
     box.appendChild(a);
   });
@@ -762,17 +948,26 @@ function renderRoute(){
   $('#stUp').textContent=r.up==null?'–':Math.round(r.up)+' m';
   $('#stTime').textContent=fmtTime(durH);
   $('#stArr').textContent=hhmm(arr);
-  $('#cWind').textContent=Math.round(w.speed);
-  $('#cWindL').textContent=w.speed<2?'viento · calma':`km/h del ${cardinal(w.from)}`;
-  $('#cGust').textContent=Math.round(w.gust);
-  const a=Math.round(w.tmin),b=Math.round(w.tmax);
-  $('#cTemp').textContent=a===b?a:`${a}–${b}`;
-  $('#cRain').textContent=Math.round(w.rain)+' %';
-  if(w.speed<8)$('#windSum').textContent=`Viento flojo (${Math.round(w.speed)} km/h): casi no influye, así que el recorrido apenas depende de él.`;
+  if(w.none){
+    ['#cWind','#cGust','#cTemp','#cRain'].forEach(k=>$(k).textContent='–');
+    $('#cWindL').textContent='viento km/h';
+  }else{
+    $('#cWind').textContent=Math.round(w.speed);
+    $('#cWindL').textContent=w.speed<2?'viento · calma':`km/h del ${cardinal(w.from)}`;
+    if(w.manual){['#cGust','#cTemp','#cRain'].forEach(k=>$(k).textContent='–')}
+    else{
+      $('#cGust').textContent=w.gust==null?'–':Math.round(w.gust);
+      const a=Math.round(w.tmin),b=Math.round(w.tmax);
+      $('#cTemp').textContent=a===b?a:`${a}–${b}`;
+      $('#cRain').textContent=Math.round(w.rain)+' %';
+    }
+  }
+  if(w.none)$('#windSum').textContent='No había previsión de viento: el recorrido se ha elegido sin tenerlo en cuenta.';
+  else if(w.speed<8)$('#windSum').textContent=`Viento flojo (${Math.round(w.speed)} km/h): casi no influye, así que el recorrido apenas depende de él.`;
   else $('#windSum').innerHTML=`En la mitad final llevas viento a favor en el <b>${Math.round(r.tailHalf*100)} %</b> del tramo; en la mitad inicial, de cara en el <b>${Math.round(r.headFirst*100)} %</b>.`;
   if(typeof L!=='undefined'){
     if(!rm){rm=L.map('map');tiles().addTo(rm);rl=L.layerGroup().addTo(rm)}
-    rm.invalidateSize();drawRoute(rm,rl,r,{});
+    rm.invalidateSize();drawRoute(rm,rl,r,{arrows:true,wind:true});
   }
   $('#altRetry').hidden=!!r.elev;
   drawAlt(r);drawWarns(r,arr);
@@ -804,6 +999,9 @@ function drawAlt(r){
 }
 function drawWarns(r,arr){
   const w=r.w,L=[],fc=st.forecast,dayI=+$('#day').value,mtb=r.mode==='mtb';
+  if(w.none)L.push(['warn','No había previsión de viento ni de lluvia al calcular. Revisa el tiempo antes de salir.']);
+  else if(w.manual)L.push(['info','Has introducido el viento a mano: no hay previsión de rachas, temperatura ni lluvia. Revisa el tiempo antes de salir.']);
+  else{
   if(w.rain>=40)L.push(['warn',`Probabilidad de lluvia de hasta el ${Math.round(w.rain)} % durante la salida.`+(mtb?' Los caminos pueden estar embarrados y resbalar.':'')]);
   else if(w.rain>=20)L.push(['info',`Algo de probabilidad de lluvia (hasta ${Math.round(w.rain)} %).`+(mtb?' Los caminos pueden estar húmedos.':'')]);
   if(w.gust>=45)L.push(['warn',`Rachas de hasta ${Math.round(w.gust)} km/h. Cuidado en tramos expuestos y en bajadas.`]);
@@ -816,9 +1014,14 @@ function drawWarns(r,arr){
     if(r.dep.getTime()<sr.getTime())L.push(['warn',`Sales antes del amanecer (${hhmm(sr)}). Lleva luces.`]);
   }catch(e){}
   if(w.speed>=10&&r.tailHalf<0.5)L.push(['info',`Con esta zona y distancia, solo el ${Math.round(r.tailHalf*100)} % de la mitad final va con viento a favor. Prueba otra distancia u otra hora.`]);
+  }
   if(Math.abs(r.total-r.K)/r.K>0.08)L.push(['info',`La distancia real es de ${r.total.toFixed(0)} km (pediste ${r.K}). Las vías de la zona no dan una distancia más exacta.`]);
-  if(mtb)L.push(['info','Se priorizan pistas y caminos con datos de OpenStreetMap, y puede haber tramos de asfalto. No puedo medir el porcentaje sin asfaltar: mira el mapa y valora si el firme y las pendientes son para ti.']);
-  else L.push(['info','Se buscan solo carreteras asfaltadas con datos de OpenStreetMap. Mira el mapa antes de salir: algún tramo podría no estar bien etiquetado.']);
+  const bp=r.surf?Math.round(r.surf.bad*100):null;
+  if(mtb)L.push(['info',bp==null?'Se priorizan pistas y caminos con datos de OpenStreetMap, y puede haber tramos de asfalto. No se ha podido medir el porcentaje sin asfaltar: mira el mapa y valora si el firme y las pendientes son para ti.':`Según OpenStreetMap, el ${bp} % del recorrido va sin asfaltar. El resto es asfalto. Mira el mapa y valora si el firme y las pendientes son para ti.`]);
+  else if(bp==null)L.push(['info','Se buscan solo carreteras asfaltadas con datos de OpenStreetMap. No se ha podido comprobar el firme: mira el mapa antes de salir, porque algún tramo podría ser pista.']);
+  else if(bp>=4)L.push(['warn',`No he encontrado una opción totalmente asfaltada: según OpenStreetMap, el ${bp} % de este recorrido va por pista sin asfaltar. Míralo en el mapa antes de salir.`]);
+  else if(bp>=1)L.push(['info',`Según OpenStreetMap, el ${bp} % del recorrido va sin asfaltar (tramos cortos). El resto es asfalto.`]);
+  else L.push(['info','Según OpenStreetMap, todo el recorrido es asfaltado. Los datos pueden tener errores: mira el mapa antes de salir.']);
   $('#warns').innerHTML='';
   L.forEach(([c,t])=>{const li=document.createElement('li');li.className=c;li.textContent=t;$('#warns').appendChild(li)});
 }
@@ -890,6 +1093,8 @@ function init(){
   }
 
   $('#gps').onclick=gps;
+  $('#wRetry').onclick=()=>refreshWind(true);
+  $('#mwOk').onclick=()=>{const v=+$('#mwSpd').value;manualWind(+$('#mwDir').value,Math.max(0,isFinite(v)?v:0))};
   $('#calc').onclick=calc;
   $('#ok').onclick=download;
   $('#altRetry').onclick=async()=>{const r=st.route;if(!r)return;await ensureElev(r);if(r.elev)renderRoute();else toast('Sigue sin responder el servicio de altitud. Prueba de nuevo en unos minutos.')};
