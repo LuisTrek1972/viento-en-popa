@@ -242,6 +242,7 @@ select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid v
   <div class="sec2">
     <h2>Perfil de altitud</h2>
     <canvas id="alt" aria-label="Perfil de altitud del recorrido"></canvas>
+    <button id="altRetry" class="btn sec" type="button" hidden style="margin-top:10px">Reintentar altitud</button>
     <div class="leg"><span><i style="background:var(--tail)"></i>viento a favor</span><span><i style="background:var(--head)"></i>viento de cara</span><span><i style="background:#6C7F91"></i>cruzado o flojo</span></div>
   </div>
   <div class="sec2">
@@ -522,18 +523,38 @@ function finish(c,res,ida,w){
   return {cand:c,ida,pts,cues,cum,n0,total:cum[cum.length-1],...sc};
 }
 
-/* ================= Altitud (Open-Meteo) ================= */
+/* ================= Altitud (Open-Meteo, con respaldo OpenTopoData) ================= */
+let elevBusy=0,elevDownUntil=0,omDownUntil=0;
+async function elevLimit(fn){while(elevBusy>=2)await sleep(150);elevBusy++;try{return await fn()}finally{elevBusy--}}
+async function elevChunk(lats,lons){
+  if(Date.now()<elevDownUntil)throw new Error('elev');
+  if(Date.now()>=omDownUntil){
+    for(let a=0;a<2;a++){
+      try{
+        const r=await fetch(`${ELEV_API}?latitude=${lats.join(',')}&longitude=${lons.join(',')}`);
+        if(r.ok){const j=await r.json();if(Array.isArray(j.elevation)&&j.elevation.length===lats.length&&j.elevation.every(v=>v!=null))return j.elevation}
+      }catch(e){}
+      await sleep(800);
+    }
+    omDownUntil=Date.now()+60000; // si Open-Meteo no responde, usar directamente el respaldo durante un minuto
+  }
+  try{
+    const r=await fetch('https://api.opentopodata.org/v1/srtm90m?locations='+lats.map((la,i)=>la+','+lons[i]).join('|'));
+    if(r.ok){const j=await r.json(),e=(j.results||[]).map(x=>x.elevation);if(e.length===lats.length&&e.every(v=>v!=null))return e}
+  }catch(e){}
+  elevDownUntil=Date.now()+60000; // si falla todo, no insistir durante un minuto
+  throw new Error('elev');
+}
 async function elevation(r){
   try{
     const base=r.ida?r.pts.slice(0,r.n0):r.pts,cb=cumul(base),tot=cb[cb.length-1];
     const N=Math.min(100,base.length),idx=[];let j=0;
     for(let s=0;s<N;s++){const t=tot*s/(N-1);while(j<base.length-1&&cb[j]<t)j++;if(!idx.length||idx[idx.length-1]!==j)idx.push(j)}
+    if(idx[idx.length-1]!==base.length-1)idx.push(base.length-1);
     const el=[];
     for(let a=0;a<idx.length;a+=100){
       const c=idx.slice(a,a+100);
-      const u=`${ELEV_API}?latitude=${c.map(i=>base[i][0].toFixed(4)).join(',')}&longitude=${c.map(i=>base[i][1].toFixed(4)).join(',')}`;
-      const resp=await fetch(u);if(!resp.ok)throw new Error('elev');
-      el.push(...(await resp.json()).elevation);
+      el.push(...await elevLimit(()=>elevChunk(c.map(i=>base[i][0].toFixed(4)),c.map(i=>base[i][1].toFixed(4)))));
     }
     const ev=new Array(base.length);
     for(let s=0;s<idx.length-1;s++){
@@ -720,8 +741,15 @@ $('#pvClose').onclick=()=>history.back();
 $('#pvSel').onclick=()=>{pendingSel=pvIdx;history.back()};
 
 /* ================= Pantalla del recorrido elegido ================= */
-function selectRoute(i){
-  st.route=st.routes[i];
+async function ensureElev(r){
+  if(r.elev)return;
+  busy(true,'Midiendo el desnivel…');
+  try{elevDownUntil=0;omDownUntil=0;r.elev=await elevation(r);r.up=r.elev?gain(r.elev,r.cum):null}finally{busy(false)}
+}
+async function selectRoute(i){
+  const r=st.routes[i];
+  await ensureElev(r);
+  st.route=r;
   show('s3',true);
   requestAnimationFrame(()=>renderRoute());
 }
@@ -746,6 +774,7 @@ function renderRoute(){
     if(!rm){rm=L.map('map');tiles().addTo(rm);rl=L.layerGroup().addTo(rm)}
     rm.invalidateSize();drawRoute(rm,rl,r,{});
   }
+  $('#altRetry').hidden=!!r.elev;
   drawAlt(r);drawWarns(r,arr);
 }
 function drawAlt(r){
@@ -863,6 +892,7 @@ function init(){
   $('#gps').onclick=gps;
   $('#calc').onclick=calc;
   $('#ok').onclick=download;
+  $('#altRetry').onclick=async()=>{const r=st.route;if(!r)return;await ensureElev(r);if(r.elev)renderRoute();else toast('Sigue sin responder el servicio de altitud. Prueba de nuevo en unos minutos.')};
   $('#back2').onclick=()=>history.back();
   $('#back3').onclick=()=>history.back();
   $('#km').oninput=()=>{$('#kmOut').textContent=$('#km').value+' km';save();updateWind()};
