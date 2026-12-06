@@ -30,7 +30,7 @@
 html{color-scheme:light dark;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   padding-bottom:env(safe-area-inset-bottom)}
-.num,h1,h2,.stat b,output{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif}
+.num,h1,h2,.stat b,.os b,output{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif}
 button,input,select{font:inherit;color:inherit}
 .screen{display:none;max-width:560px;margin:0 auto;min-height:100vh;background:var(--card)}
 .screen.on{display:block}
@@ -60,10 +60,14 @@ input[type=range]{width:100%;accent-color:var(--sea);height:32px;margin:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
 .seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg.c3{grid-template-columns:repeat(3,1fr)}
 .seg input{position:absolute;opacity:0;pointer-events:none}
-.seg label{display:block;text-align:center;padding:12px 8px;cursor:pointer;font-weight:600;margin:0;background:var(--paper)}
+.seg label{display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;padding:12px 6px;cursor:pointer;font-weight:600;margin:0;background:var(--paper)}
+.seg.c3 label{flex-direction:column;gap:4px;padding:10px 4px}
 .seg input:checked+label{background:var(--sea);color:var(--seaink)}
 .seg input:focus-visible+label{outline:3px solid var(--sea);outline-offset:-3px}
+.ic{width:26px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.modehint{display:block;margin-top:8px;color:var(--mut);font-size:14px}
 #pick{height:190px;border-radius:10px;border:1px solid var(--line);margin-top:10px;z-index:0}
 #startTxt{display:block;margin-top:8px;color:var(--mut);font-size:14px}
 .btn{display:block;width:100%;border:0;border-radius:12px;padding:14px 16px;font-weight:600;font-size:17px;cursor:pointer}
@@ -72,18 +76,30 @@ select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid v
 .btn:disabled{opacity:.55}
 .cta{position:sticky;bottom:0;padding:12px 20px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);z-index:5}
 
-/* ---- pantalla 2 ---- */
+/* ---- barra superior de pantallas 2 y 3 ---- */
 .bar{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--band);color:var(--bandink)}
 .bar button{background:none;border:0;color:inherit;font-weight:600;padding:8px 10px;border-radius:8px;cursor:pointer}
 .bar span{font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;font-size:19px}
+
+/* ---- pantalla 2: opciones ---- */
+.sum{padding:14px 20px;border-bottom:1px solid var(--line);font-size:15px}
+.sum small{display:block;color:var(--mut);margin-top:4px}
+.opt{padding:16px 20px;border-bottom:1px solid var(--line)}
+.opt h2{margin:0 0 10px;font-size:21px}
+.opt-b{display:flex;gap:14px;align-items:center}
+.thumb{width:96px;height:76px;flex:none;background:var(--paper);border-radius:10px}
+.os{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;flex:1}
+.os b{display:block;font-size:22px;font-weight:700;line-height:1.1}
+.os small{color:var(--mut);font-size:12.5px}
+.opt-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+
+/* ---- pantalla 3: detalle ---- */
 #map{height:44vh;min-height:260px;z-index:0}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
-.stat{padding:12px 10px;text-align:center;border-right:1px solid var(--line)}
+.stat{padding:12px 6px;text-align:center;border-right:1px solid var(--line)}
 .stat:last-child{border-right:0}
 .stat b{display:block;font-size:24px;font-weight:700;line-height:1.1}
-.stat small{color:var(--mut);font-size:12.5px}
-.sum{padding:14px 20px;border-bottom:1px solid var(--line);font-size:15px}
-.sum i{display:inline-block;width:18px;height:5px;border-radius:3px;vertical-align:middle;margin:0 4px 2px 0}
+.stat small{color:var(--mut);font-size:12.5px;display:block}
 .sec2{padding:16px 20px;border-bottom:1px solid var(--line)}
 .sec2 h2{margin:0 0 8px;font-size:19px}
 #alt{width:100%;height:150px;display:block}
@@ -92,8 +108,22 @@ select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid v
 #warns{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 #warns li{padding:10px 12px;border-radius:10px;border-left:4px solid var(--line);background:var(--paper);font-size:15px}
 #warns li.warn{border-left-color:var(--warn);background:var(--warnbg)}
+.sum2{padding:14px 20px;border-bottom:1px solid var(--line);font-size:15px}
+
+/* ---- marcadores del mapa ---- */
 .pin{width:20px;height:20px;border-radius:50%;border:3px solid #fff;background:var(--sea);box-shadow:0 1px 4px rgba(0,0,0,.45)}
 .pin.start{background:#12906B}.pin.mid{background:#F2A900;width:16px;height:16px;margin:2px}
+.rarrow path{fill:#fff;stroke:#10263F;stroke-width:1.6;stroke-linejoin:round}
+.warrow path{fill:#1E6FD9;fill-opacity:.82;stroke:#fff;stroke-width:1;stroke-linejoin:round}
+.rarrow,.warrow{display:block;overflow:visible}
+
+/* ---- previsualización ---- */
+.pv{position:fixed;inset:0;z-index:1500;background:var(--card);display:none;flex-direction:column}
+.pv.on{display:flex}
+#pvMap{flex:1;min-height:0;z-index:0}
+.pvleg{padding:10px 20px;font-size:13.5px;color:var(--mut);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 16px}
+.pvleg i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.pvleg svg{width:16px;height:16px;vertical-align:middle;margin-right:4px}
 
 #busy{position:fixed;inset:0;background:rgba(8,20,32,.72);display:none;align-items:center;justify-content:center;z-index:2000;flex-direction:column;gap:14px;color:#fff;text-align:center;padding:24px}
 #busy.on{display:flex}
@@ -110,7 +140,7 @@ select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid v
 <main id="s1" class="screen on">
   <div class="band">
     <h1>Viento en popa</h1>
-    <p>Pon los km y busco el recorrido que te deje el viento de cola a la vuelta.</p>
+    <p>Pon los km y busco recorridos que te dejen el viento de cola a la vuelta.</p>
     <div class="dialrow">
       <svg id="dial" viewBox="0 0 140 140" role="img" aria-label="Dirección hacia la que sopla el viento">
         <circle class="ring" cx="70" cy="70" r="62"/>
@@ -124,7 +154,18 @@ select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid v
         <div id="wsub"></div>
       </div>
     </div>
-    <p class="hint">Viento previsto durante tu salida. La flecha marca hacia dónde sopla. Solo informa: el recorrido lo elige la app.</p>
+    <p class="hint">Viento previsto durante tu salida. La flecha marca hacia dónde sopla. Solo informa: los recorridos los elige la app.</p>
+  </div>
+
+  <div class="row">
+    <div class="lab">Modalidad</div>
+    <div class="seg" role="radiogroup" aria-label="Modalidad">
+      <input type="radio" name="mode" id="m1" value="road" checked>
+      <label for="m1"><svg class="ic" viewBox="0 0 28 24" aria-hidden="true"><path d="M9 21 L12 3 M19 21 L16 3"/><path d="M14 20 V16 M14 12 V8"/></svg>Carretera</label>
+      <input type="radio" name="mode" id="m2" value="mtb">
+      <label for="m2"><svg class="ic" viewBox="0 0 28 24" aria-hidden="true"><circle cx="14" cy="12" r="8"/><path d="M14 4 V20 M6 12 H22 M8.3 6.3 L19.7 17.7 M19.7 6.3 L8.3 17.7"/></svg>MTB</label>
+    </div>
+    <small class="modehint" id="modeHint"></small>
   </div>
 
   <div class="row">
@@ -155,16 +196,35 @@ select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid v
   </div>
 
   <div class="row">
-    <label for="spd">Velocidad media <output id="spdOut" for="spd">25 km/h</output></label>
-    <input id="spd" type="range" min="15" max="35" step="1" value="25">
+    <div class="lab">Desnivel preferido</div>
+    <div class="seg c3" role="radiogroup" aria-label="Desnivel preferido">
+      <input type="radio" name="terr" id="t1" value="sub">
+      <label for="t1"><svg class="ic" viewBox="0 0 28 24" aria-hidden="true"><path d="M2 21 L11 5 L16 13 L19 9 L26 21 Z"/></svg>Subidas</label>
+      <input type="radio" name="terr" id="t2" value="mix" checked>
+      <label for="t2"><svg class="ic" viewBox="0 0 28 24" aria-hidden="true"><path d="M2 19 L7 9 L10 14 L15 5 L19 15 L22 11 L26 19"/></svg>Mixto</label>
+      <input type="radio" name="terr" id="t3" value="flat">
+      <label for="t3"><svg class="ic" viewBox="0 0 28 24" aria-hidden="true"><path d="M3 12 H25"/><path d="M7 18 H13 M16 18 H21"/></svg>Llano</label>
+    </div>
   </div>
 
-  <div class="cta"><button id="calc" class="btn pri" type="button">Calcular recorrido</button></div>
+  <div class="row">
+    <label for="spd">Velocidad media <output id="spdOut" for="spd">25 km/h</output></label>
+    <input id="spd" type="range" min="10" max="35" step="1" value="25">
+  </div>
+
+  <div class="cta"><button id="calc" class="btn pri" type="button">Calcular rutas</button></div>
 </main>
 
-<!-- PANTALLA 2: RECORRIDO -->
+<!-- PANTALLA 2: LAS 3 MEJORES -->
 <main id="s2" class="screen">
-  <div class="bar"><button id="back" type="button" aria-label="Volver a los datos">‹ Volver</button><span id="title">Recorrido</span></div>
+  <div class="bar"><button id="back2" type="button" aria-label="Volver a los datos">‹ Volver</button><span>Elige tu recorrido</span></div>
+  <div class="sum" id="sum2"></div>
+  <div id="opts"></div>
+</main>
+
+<!-- PANTALLA 3: RECORRIDO ELEGIDO -->
+<main id="s3" class="screen">
+  <div class="bar"><button id="back3" type="button" aria-label="Volver a las opciones">‹ Opciones</button><span id="title">Recorrido</span></div>
   <div id="map" aria-label="Mapa del recorrido"></div>
   <div class="stats">
     <div class="stat"><b id="stKm">–</b><small>km</small></div>
@@ -172,7 +232,13 @@ select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid v
     <div class="stat"><b id="stTime">–</b><small>tiempo</small></div>
     <div class="stat"><b id="stArr">–</b><small>llegada</small></div>
   </div>
-  <div class="sum" id="windSum"></div>
+  <div class="stats">
+    <div class="stat"><b id="cWind">–</b><small id="cWindL">viento km/h</small></div>
+    <div class="stat"><b id="cGust">–</b><small>rachas km/h</small></div>
+    <div class="stat"><b id="cTemp">–</b><small>temperatura °C</small></div>
+    <div class="stat"><b id="cRain">–</b><small>prob. lluvia</small></div>
+  </div>
+  <div class="sum2" id="windSum"></div>
   <div class="sec2">
     <h2>Perfil de altitud</h2>
     <canvas id="alt" aria-label="Perfil de altitud del recorrido"></canvas>
@@ -186,6 +252,18 @@ select,input[type=time]{width:100%;height:46px;padding:0 12px;border:1px solid v
     <button id="ok" class="btn pri" type="button">Aceptar y generar GPX</button>
   </div>
 </main>
+
+<!-- PREVISUALIZACIÓN -->
+<div id="pv" class="pv" role="dialog" aria-label="Previsualización del recorrido">
+  <div class="bar"><button id="pvClose" type="button">‹ Cerrar</button><span id="pvTitle">Previsualización</span></div>
+  <div id="pvMap"></div>
+  <div class="pvleg">
+    <span><svg viewBox="0 0 24 24" class="rarrow" aria-hidden="true"><path d="M12 2 L20 20 L12 15 L4 20 Z"/></svg>sentido de la ruta</span>
+    <span><svg viewBox="0 0 24 24" class="warrow" aria-hidden="true"><path d="M12 1 L19 10 H14 V23 H10 V10 H5 Z"/></svg>hacia dónde sopla el viento</span>
+    <span><i style="background:var(--tail)"></i>a favor</span><span><i style="background:var(--head)"></i>de cara</span><span><i style="background:#6C7F91"></i>cruzado</span>
+  </div>
+  <div class="cta"><button id="pvSel" class="btn pri" type="button">Seleccionar esta ruta</button></div>
+</div>
 
 <div id="busy" role="status" aria-live="polite"><div class="spin"></div><div id="busyTxt">Calculando…</div></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -206,10 +284,15 @@ const $=s=>document.querySelector(s);
 const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
 const pad=n=>String(n).padStart(2,'0');
 const norm=a=>((a%360)+360)%360;
+const angDiff=(a,b)=>Math.abs(((a-b+540)%360)-180);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const CARD=['N','NE','E','SE','S','SO','O','NO'];
 const cardinal=d=>CARD[Math.round(norm(d)/45)%8];
 const kind=()=>document.querySelector('input[name=kind]:checked').value;
+const mode=()=>document.querySelector('input[name=mode]:checked').value;
+const terr=()=>document.querySelector('input[name=terr]:checked').value;
+const MODE_NAME={road:'Carretera',mtb:'MTB'};
+const TERR_NAME={sub:'subidas',mix:'desnivel mixto',flat:'llano'};
 
 function haversine(a,b){
   const R=6371,dLa=rad(b[0]-a[0]),dLo=rad(b[1]-a[1]);
@@ -257,9 +340,10 @@ function toast(msg,ms=5000){const t=$('#toast');t.textContent=msg;t.classList.ad
 function busy(on,msg){$('#busy').classList.toggle('on',on);if(msg)$('#busyTxt').textContent=msg}
 
 /* ================= Estado y guardado ================= */
-const st={start:null,forecast:null,fcKey:'',wind:null,route:null};
-function save(){try{localStorage.setItem('vep1',JSON.stringify({start:st.start,km:+$('#km').value,kind:kind(),spd:+$('#spd').value}))}catch(e){}}
-function loadSaved(){try{return JSON.parse(localStorage.getItem('vep1')||'null')}catch(e){return null}}
+const st={start:null,forecast:null,fcKey:'',wind:null,routes:[],route:null};
+const speeds={road:25,mtb:16};
+function save(){try{localStorage.setItem('vep2',JSON.stringify({start:st.start,km:+$('#km').value,kind:kind(),mode:mode(),terr:terr(),speeds}))}catch(e){}}
+function loadSaved(){try{return JSON.parse(localStorage.getItem('vep2')||'null')}catch(e){return null}}
 
 /* ================= Pantallas ================= */
 function show(id,push){
@@ -267,13 +351,22 @@ function show(id,push){
   window.scrollTo(0,0);
   if(push)history.pushState({s:id},'');
 }
-window.addEventListener('popstate',()=>show('s1'));
-$('#back').onclick=()=>history.back();
+let pendingSel=null;
+window.addEventListener('popstate',e=>{
+  const s=(e.state&&e.state.s)||'s1';
+  closePreview();
+  show(s==='pv'?'s2':s);
+  if(pendingSel!=null){const i=pendingSel;pendingSel=null;selectRoute(i)}
+});
 
 /* ================= Mapa de salida ================= */
 let pm,pmk;
 const tiles=()=>L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'});
 const pin=c=>L.divIcon({className:'',html:`<div class="pin ${c}"></div>`,iconSize:[20,20],iconAnchor:[10,10]});
+const arrowIcon=(brg,cls,size,path)=>L.divIcon({className:'',iconSize:[size,size],iconAnchor:[size/2,size/2],
+  html:`<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" style="transform:rotate(${Math.round(brg)}deg)"><path d="${path}"/></svg>`});
+const P_ROUTE='M12 2 L20 20 L12 15 L4 20 Z';
+const P_WIND='M12 1 L19 10 H14 V23 H10 V10 H5 Z';
 function initPick(){
   if(typeof L==='undefined'){$('#pick').textContent='No se pudo cargar el mapa. Revisa la conexión.';return}
   pm=L.map('pick').setView([40,-3.7],5);
@@ -364,11 +457,22 @@ const FLIP={'Left':'Right','Right':'Left','Slight Left':'Slight Right','Slight R
 const LAB={'Left':'Gira a la izquierda','Right':'Gira a la derecha','Slight Left':'Ligeramente a la izquierda','Slight Right':'Ligeramente a la derecha',
   'Sharp Left':'Giro cerrado a la izquierda','Sharp Right':'Giro cerrado a la derecha','U-Turn':'Cambio de sentido','Generic':'Rotonda'};
 
-async function route(wps){
+// Parámetros del motor de rutas según modalidad y desnivel preferido.
+function costing(m,t){
+  if(m==='mtb'){
+    // MTB: prioriza pistas y caminos (poco uso de carretera) y acepta firmes sin asfaltar.
+    const hills={sub:0.85,mix:0.5,flat:0.1}[t];
+    return {bicycle:{bicycle_type:'Mountain',use_roads:0.1,use_hills:hills,avoid_bad_surfaces:0}};
+  }
+  // Carretera: bici de carretera, vías secundarias y solo firmes asfaltados.
+  const hills={sub:0.85,mix:0.4,flat:0.1}[t];
+  return {bicycle:{bicycle_type:'Road',use_roads:0.6,use_hills:hills,avoid_bad_surfaces:1}};
+}
+
+async function route(wps,cost){
   const body={
     locations:wps.map((p,i)=>({lat:+p.lat.toFixed(6),lon:+p.lon.toFixed(6),type:(i===0||i===wps.length-1)?'break':'through'})),
-    costing:'bicycle',
-    costing_options:{bicycle:{bicycle_type:'Road',use_roads:0.6,use_hills:0.4,avoid_bad_surfaces:1}},
+    costing:'bicycle',costing_options:cost,
     directions_options:{language:'es-ES',units:'kilometers'}
   };
   const url=VALHALLA+'?json='+encodeURIComponent(JSON.stringify(body));
@@ -394,15 +498,16 @@ async function route(wps){
 
 function score(P,C,w){
   const tot=C[C.length-1],half=tot/2;
-  let s=0,sw=0,t2=0,l2=0,h1=0,l1=0;
+  let s=0,sw=0,t1=0,t2=0,l1=0,l2=0,h1=0;
   for(let i=0;i<P.length-1;i++){
     const len=C[i+1]-C[i];if(len<=0)continue;
     const tail=w.speed*Math.cos(rad(bearing(P[i],P[i+1])-w.to));
     const second=(C[i]+C[i+1])/2>=half,wt=second?1:0.35; // la vuelta pesa más que la ida
     s+=wt*tail*len;sw+=wt*len;
-    if(second){l2+=len;if(tail>=2)t2+=len}else{l1+=len;if(tail<=-2)h1+=len}
+    if(second){l2+=len;if(tail>=2)t2+=len}
+    else{l1+=len;if(tail>=2)t1+=len;if(tail<=-2)h1+=len}
   }
-  return {score:s/(sw||1),tailHalf:l2?t2/l2:0,headFirst:l1?h1/l1:0};
+  return {score:s/(sw||1),tailHalf:l2?t2/l2:0,headFirst:l1?h1/l1:0,tailAll:(t1+t2)/((l1+l2)||1)};
 }
 
 function finish(c,res,ida,w){
@@ -417,36 +522,11 @@ function finish(c,res,ida,w){
   return {cand:c,ida,pts,cues,cum,n0,total:cum[cum.length-1],...sc};
 }
 
-async function findRoute(K,ida,w,prog){
-  const S=st.start;
-  const mk=c=>{
-    if(ida)return [S,dest(S.lat,S.lon,c.brg,c.r)];
-    const A=dest(S.lat,S.lon,c.brg-35,c.r),B=dest(S.lat,S.lon,c.brg+35,c.r);
-    return c.o?[S,B,A,S]:[S,A,B,S];
-  };
-  const r0=ida?K/2.6:K/4.09;
-  const cands=[];
-  if(ida)[-60,-30,0,30,60].forEach(d=>cands.push({brg:norm(w.from+d),r:r0}));
-  else for(let b=0;b<360;b+=45)for(const o of[0,1])cands.push({brg:b,o,r:r0});
-  const planned=cands.length+3;let done=0;
-  const p1=(await pool(cands,4,async c=>{const res=await route(mk(c));prog(++done,planned);return finish(c,res,ida,w)})).filter(Boolean);
-  if(!p1.length)throw new Error('no hay carreteras ciclables cerca de la salida o el servidor no responde');
-  const top=p1.slice().sort((a,b)=>b.score-a.score).slice(0,3);
-  const p2=(await pool(top,3,async x=>{
-    const c2={...x.cand,r:x.cand.r*(K/x.total)};
-    const res=await route(mk(c2));prog(++done,planned);return finish(c2,res,ida,w);
-  })).filter(Boolean);
-  const all=p1.concat(p2);
-  const ok=all.filter(x=>Math.abs(x.total-K)/K<=0.12);
-  const pool2=ok.length?ok:[all.slice().sort((a,b)=>Math.abs(a.total-K)-Math.abs(b.total-K))[0]];
-  return pool2.sort((a,b)=>b.score-a.score)[0];
-}
-
 /* ================= Altitud (Open-Meteo) ================= */
 async function elevation(r){
   try{
     const base=r.ida?r.pts.slice(0,r.n0):r.pts,cb=cumul(base),tot=cb[cb.length-1];
-    const N=Math.min(200,base.length),idx=[];let j=0;
+    const N=Math.min(100,base.length),idx=[];let j=0;
     for(let s=0;s<N;s++){const t=tot*s/(N-1);while(j<base.length-1&&cb[j]<t)j++;if(!idx.length||idx[idx.length-1]!==j)idx.push(j)}
     const el=[];
     for(let a=0;a<idx.length;a+=100){
@@ -471,61 +551,208 @@ function gain(E,C){
   return g;
 }
 
-/* ================= Calcular y pintar ================= */
+/* ================= Buscar las 3 mejores ================= */
+// Puntuación: viento a favor (la vuelta pesa más) + ajuste al desnivel preferido - desvío de distancia.
+function rankOf(r,K,t,m){
+  let terrain=0;
+  if(r.up!=null){
+    const g=Math.min(r.up/r.total,45),tg=m==='mtb'?18:12; // m de desnivel por km
+    terrain=t==='sub'?g:t==='flat'?-g:-Math.abs(g-tg);
+  }
+  return r.score+0.35*terrain-15*Math.abs(r.total-K)/K;
+}
+function pickThree(sorted,ida){
+  const byB=new Map();
+  sorted.forEach(x=>{const k=Math.round(x.cand.brg);if(!byB.has(k))byB.set(k,x)}); // la mejor de cada dirección
+  const uniq=[...byB.values()],out=[],min=ida?55:80;
+  for(const x of uniq){if(out.length<3&&out.every(y=>angDiff(x.cand.brg,y.cand.brg)>=min))out.push(x)}
+  for(const x of uniq){if(out.length<3&&!out.includes(x))out.push(x)}
+  return out;
+}
+async function findRoutes(K,ida,w,m,t,prog){
+  const S=st.start,cost=costing(m,t);
+  const mk=c=>{
+    if(ida)return [S,dest(S.lat,S.lon,c.brg,c.r)];
+    const A=dest(S.lat,S.lon,c.brg-35,c.r),B=dest(S.lat,S.lon,c.brg+35,c.r);
+    return c.o?[S,B,A,S]:[S,A,B,S];
+  };
+  const r0=ida?K/(m==='mtb'?2.8:2.6):K/(m==='mtb'?4.4:4.09);
+  const cands=[];
+  if(ida)[-60,-30,0,30,60].forEach(d=>cands.push({brg:norm(w.from+d),r:r0}));
+  else for(let b=0;b<360;b+=45)for(const o of[0,1])cands.push({brg:b,o,r:r0});
+  const evalCand=async c=>{
+    const res=await route(mk(c),cost);
+    const r=finish(c,res,ida,w);
+    r.elev=await elevation(r);
+    r.up=r.elev?gain(r.elev,r.cum):null;
+    r.ok=Math.abs(r.total-K)/K<=0.12;
+    r.rank=rankOf(r,K,t,m);
+    return r;
+  };
+  let n=0;
+  const p1=(await pool(cands,4,async c=>{try{return await evalCand(c)}finally{prog(`Probando recorridos ${++n} de ${cands.length}…`)}})).filter(Boolean);
+  if(!p1.length)throw new Error('no hay caminos o carreteras ciclables cerca de la salida, o el servidor no responde');
+  // segunda vuelta: reescalar los mejores que se desvían de la distancia pedida
+  const seen=new Set(),top=[];
+  p1.filter(x=>Math.abs(x.total-K)/K>0.06).sort((a,b)=>b.rank-a.rank).forEach(x=>{const k=Math.round(x.cand.brg);if(!seen.has(k)&&top.length<6){seen.add(k);top.push(x)}}); // la mejor de cada dirección
+  let p2=[];
+  if(top.length){
+    let k=0;
+    p2=(await pool(top,4,async x=>{try{return await evalCand({...x.cand,r:x.cand.r*(K/x.total)})}finally{prog(`Ajustando distancias ${++k} de ${top.length}…`)}})).filter(Boolean);
+  }
+  const all=p1.concat(p2).sort((a,b)=>(b.ok-a.ok)||(b.rank-a.rank));
+  return pickThree(all,ida);
+}
+
+/* ================= Calcular y pantalla de opciones ================= */
 async function calc(){
   if(!st.start){toast('Fija primero el punto de salida.');return}
   if(!st.wind){await refreshWind(false)}
   if(!st.wind){toast('Hace falta la previsión de viento para elegir el recorrido.');return}
-  const K=+$('#km').value,ida=kind()==='ida';
+  const K=+$('#km').value,ida=kind()==='ida',m=mode(),t=terr();
   busy(true,'Probando recorridos…');
   try{
-    const best=await findRoute(K,ida,st.wind,(a,b)=>busy(true,`Probando recorridos ${a} de ${b}…`));
-    busy(true,'Midiendo el desnivel…');
-    best.elev=await elevation(best);
-    best.up=best.elev?gain(best.elev,best.cum):null;
-    best.K=K;best.dep=depart();best.spd=+$('#spd').value;best.w=st.wind;
-    st.route=best;
+    const routes=await findRoutes(K,ida,st.wind,m,t,msg=>busy(true,msg));
+    const dep=depart(),spd=+$('#spd').value;
+    routes.forEach(r=>{r.K=K;r.dep=dep;r.spd=spd;r.w=st.wind;r.mode=m;r.terr=t});
+    st.routes=routes;st.route=null;
+    renderOptions();
     show('s2',true);
-    requestAnimationFrame(()=>renderRoute());
   }catch(err){
     toast('No se pudo calcular: '+(err.message||'error de red'),7000);
   }finally{busy(false)}
 }
 
-let rm,rl;
-function renderRoute(){
-  const r=st.route;if(!r)return;
-  const w=r.w,durH=r.total/r.spd,arr=new Date(r.dep.getTime()+durH*3600e3);
-  $('#title').textContent=(r.ida?'Ida y vuelta':'Circular')+' · '+Math.round(r.total)+' km';
-  $('#stKm').textContent=r.total.toFixed(0);
-  $('#stUp').textContent=r.up==null?'–':Math.round(r.up)+' m';
-  $('#stTime').textContent=fmtTime(durH);
-  $('#stArr').textContent=hhmm(arr);
-  if(w.speed<8)$('#windSum').textContent=`Viento flojo (${Math.round(w.speed)} km/h): casi no influye, así que el recorrido apenas depende de él.`;
-  else $('#windSum').innerHTML=`Viento del ${cardinal(w.from)} a ${Math.round(w.speed)} km/h. En la mitad final llevas viento a favor en el <b>${Math.round(r.tailHalf*100)} %</b> del tramo; en la mitad inicial, de cara en el <b>${Math.round(r.headFirst*100)} %</b>.`;
-  drawMap(r);drawAlt(r);drawWarns(r,arr);
+function thumb(r){
+  const P=r.pts,step=Math.max(1,Math.floor(P.length/120)),S=[];
+  for(let i=0;i<P.length;i+=step)S.push(P[i]);
+  S.push(P[P.length-1]);
+  const cl=Math.cos(rad(P[0][0])),xs=S.map(p=>p[1]*cl),ys=S.map(p=>-p[0]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const W=96,H=76,pd=8,sc=Math.min((W-2*pd)/((x1-x0)||1e-9),(H-2*pd)/((y1-y0)||1e-9));
+  const ox=(W-(x1-x0)*sc)/2,oy=(H-(y1-y0)*sc)/2;
+  const q=S.map((p,i)=>[(ox+(xs[i]-x0)*sc).toFixed(1),(oy+(ys[i]-y0)*sc).toFixed(1)]);
+  return `<svg class="thumb" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${q.map(a=>a.join(',')).join(' ')}" fill="none" stroke="var(--sea)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${q[0][0]}" cy="${q[0][1]}" r="4" fill="#12906B" stroke="#fff" stroke-width="1.5"/></svg>`;
 }
-function drawMap(r){
-  if(typeof L==='undefined')return;
-  if(!rm){rm=L.map('map');tiles().addTo(rm);rl=L.layerGroup().addTo(rm)}
-  rm.invalidateSize();rl.clearLayers();
-  const P=r.pts,C=r.cum,w=r.w;let i=0;
+function renderOptions(){
+  const R=st.routes,w=R[0].w;
+  const head=`${MODE_NAME[R[0].mode]} · ${R[0].ida?'ida y vuelta':'circular'} · ${R[0].K} km · ${TERR_NAME[R[0].terr]}`;
+  const wtxt=w.speed<8?'viento flojo, casi no influye':`viento del ${cardinal(w.from)} a ${Math.round(w.speed)} km/h`;
+  $('#sum2').innerHTML=`<b>${head}</b><small>${wtxt}. Van de mejor a peor según el viento a favor en la vuelta y el desnivel que prefieres.</small>`;
+  const box=$('#opts');box.innerHTML='';
+  R.forEach((r,i)=>{
+    const calm=r.w.speed<8;
+    const a=document.createElement('article');a.className='opt';
+    a.innerHTML=`<h2>Opción ${i+1}</h2>
+      <div class="opt-b">${thumb(r)}
+        <div class="os">
+          <div><b>${r.total.toFixed(0)} km</b><small>distancia</small></div>
+          <div><b>${r.up==null?'–':Math.round(r.up)+' m'}</b><small>desnivel +</small></div>
+          <div><b>${fmtTime(r.total/r.spd)}</b><small>tiempo estimado</small></div>
+          <div><b>${calm?'–':Math.round(r.tailAll*100)+' %'}</b><small>${calm?'viento flojo':'a favor · vuelta '+Math.round(r.tailHalf*100)+' %'}</small></div>
+        </div></div>
+      <div class="opt-btns"><button type="button" class="btn sec" data-pv="${i}">Previsualizar</button><button type="button" class="btn pri" data-sel="${i}">Seleccionar</button></div>`;
+    box.appendChild(a);
+  });
+  box.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>openPreview(+b.dataset.pv));
+  box.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>selectRoute(+b.dataset.sel));
+}
+
+/* ================= Dibujo en mapas ================= */
+// En ida y vuelta, la vuelta se dibuja unos metros desplazada para que no tape a la ida.
+function displayPts(r){
+  if(!r.ida)return r.pts;
+  const P=r.pts,out=P.slice(0,r.n0),back=[];
+  for(let i=r.n0;i<P.length;i++){const q=dest(P[i][0],P[i][1],bearing(P[i-1],P[i])+90,0.011);back.push([q.lat,q.lon])}
+  return out.concat(back);
+}
+function drawRoute(map,layer,r,o){
+  layer.clearLayers();
+  const P=displayPts(r),C=r.cum,w=r.w;
+  let i=0;
   while(i<P.length-1){
     let j=i+1;while(j<P.length-1&&C[j]-C[i]<0.3)j++;
     const tail=w.speed*Math.cos(rad(bearing(P[i],P[j])-w.to));
     const col=tail>=3?'#12906B':tail<=-3?'#D9485F':'#6C7F91';
-    L.polyline(P.slice(i,j+1),{color:col,weight:5,opacity:.95,lineCap:'round'}).addTo(rl);
+    L.polyline(P.slice(i,j+1),{color:col,weight:o.arrows?6:5,opacity:.95,lineCap:'round'}).addTo(layer);
     i=j;
   }
-  L.marker(P[0],{icon:pin('start')}).addTo(rl);
+  L.marker(P[0],{icon:pin('start'),interactive:false}).addTo(layer);
   const mid=r.ida?r.n0-1:C.findIndex(c=>c>=r.total/2);
-  L.marker(P[mid],{icon:pin('mid')}).addTo(rl);
-  rm.fitBounds(L.latLngBounds(P),{padding:[20,20]});
+  L.marker(P[mid],{icon:pin('mid'),interactive:false}).addTo(layer);
+  if(o.arrows){ // flechas blancas con el sentido de la ruta
+    const step=Math.max(1.5,r.total/14);let next=step/2;
+    for(let k=1;k<P.length-1;k++){
+      if(C[k]>=next){
+        let k2=k+1;while(k2<P.length-1&&C[k2]-C[k]<0.15)k2++;
+        L.marker(P[k],{icon:arrowIcon(bearing(P[k],P[k2]),'rarrow',20,P_ROUTE),interactive:false,keyboard:false}).addTo(layer);
+        next+=step;
+      }
+    }
+  }
+  const b=L.latLngBounds(P);
+  if(o.wind&&w.speed>=2){ // flechas azules con la dirección del viento
+    const g=b.pad(0.08),sw=g.getSouthWest(),ne=g.getNorthEast(),rows=3,cols=4;
+    for(let a=0;a<rows;a++)for(let c=0;c<cols;c++){
+      const lat=sw.lat+(ne.lat-sw.lat)*(a+0.5)/rows,lon=sw.lng+(ne.lng-sw.lng)*(c+0.5)/cols;
+      L.marker([lat,lon],{icon:arrowIcon(w.to,'warrow',34,P_WIND),interactive:false,keyboard:false}).addTo(layer);
+    }
+  }
+  map.fitBounds(b,{padding:[24,24]});
+}
+
+/* ================= Previsualización ================= */
+let pvm,pvl,pvIdx=-1;
+function openPreview(i){
+  pvIdx=i;const r=st.routes[i];
+  $('#pvTitle').textContent=`Opción ${i+1} · ${Math.round(r.total)} km`;
+  $('#pv').classList.add('on');
+  history.pushState({s:'pv'},'');
+  requestAnimationFrame(()=>{
+    if(typeof L==='undefined')return;
+    if(!pvm){pvm=L.map('pvMap');tiles().addTo(pvm);pvl=L.layerGroup().addTo(pvm)}
+    pvm.invalidateSize();
+    drawRoute(pvm,pvl,r,{arrows:true,wind:true});
+  });
+}
+function closePreview(){$('#pv').classList.remove('on')}
+$('#pvClose').onclick=()=>history.back();
+$('#pvSel').onclick=()=>{pendingSel=pvIdx;history.back()};
+
+/* ================= Pantalla del recorrido elegido ================= */
+function selectRoute(i){
+  st.route=st.routes[i];
+  show('s3',true);
+  requestAnimationFrame(()=>renderRoute());
+}
+let rm,rl;
+function renderRoute(){
+  const r=st.route;if(!r)return;
+  const w=r.w,durH=r.total/r.spd,arr=new Date(r.dep.getTime()+durH*3600e3);
+  $('#title').textContent=`${MODE_NAME[r.mode]} · ${r.ida?'ida y vuelta':'circular'} · ${Math.round(r.total)} km`;
+  $('#stKm').textContent=r.total.toFixed(0);
+  $('#stUp').textContent=r.up==null?'–':Math.round(r.up)+' m';
+  $('#stTime').textContent=fmtTime(durH);
+  $('#stArr').textContent=hhmm(arr);
+  $('#cWind').textContent=Math.round(w.speed);
+  $('#cWindL').textContent=w.speed<2?'viento · calma':`km/h del ${cardinal(w.from)}`;
+  $('#cGust').textContent=Math.round(w.gust);
+  const a=Math.round(w.tmin),b=Math.round(w.tmax);
+  $('#cTemp').textContent=a===b?a:`${a}–${b}`;
+  $('#cRain').textContent=Math.round(w.rain)+' %';
+  if(w.speed<8)$('#windSum').textContent=`Viento flojo (${Math.round(w.speed)} km/h): casi no influye, así que el recorrido apenas depende de él.`;
+  else $('#windSum').innerHTML=`En la mitad final llevas viento a favor en el <b>${Math.round(r.tailHalf*100)} %</b> del tramo; en la mitad inicial, de cara en el <b>${Math.round(r.headFirst*100)} %</b>.`;
+  if(typeof L!=='undefined'){
+    if(!rm){rm=L.map('map');tiles().addTo(rm);rl=L.layerGroup().addTo(rm)}
+    rm.invalidateSize();drawRoute(rm,rl,r,{});
+  }
+  drawAlt(r);drawWarns(r,arr);
 }
 function drawAlt(r){
   const cv=$('#alt'),dpr=window.devicePixelRatio||1,W=cv.clientWidth||320,H=150;
   cv.width=W*dpr;cv.height=H*dpr;
-  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const g=cv.getContext&&cv.getContext('2d');if(!g)return;
+  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
   const cs=getComputedStyle(document.body),ink=cs.getPropertyValue('--mut').trim()||'#5A6F82',sea=cs.getPropertyValue('--sea').trim()||'#1B5E9B',line=cs.getPropertyValue('--line').trim()||'#ccc';
   g.font='12px Barlow, sans-serif';g.fillStyle=ink;
   if(!r.elev){g.fillText('No se pudo leer la altitud. El GPX saldrá sin ella.',8,H/2);return}
@@ -547,9 +774,9 @@ function drawAlt(r){
   g.fillText('0',x(0)+4,H-6);g.fillText(r.ida?'giro':'mitad',x(tot/2),H-6);g.fillText(Math.round(tot)+' km',x(tot)-14,H-6);
 }
 function drawWarns(r,arr){
-  const w=r.w,L=[],fc=st.forecast,dayI=+$('#day').value;
-  if(w.rain>=40)L.push(['warn',`Probabilidad de lluvia de hasta el ${Math.round(w.rain)} % durante la salida.`]);
-  else if(w.rain>=20)L.push(['info',`Algo de probabilidad de lluvia (hasta ${Math.round(w.rain)} %).`]);
+  const w=r.w,L=[],fc=st.forecast,dayI=+$('#day').value,mtb=r.mode==='mtb';
+  if(w.rain>=40)L.push(['warn',`Probabilidad de lluvia de hasta el ${Math.round(w.rain)} % durante la salida.`+(mtb?' Los caminos pueden estar embarrados y resbalar.':'')]);
+  else if(w.rain>=20)L.push(['info',`Algo de probabilidad de lluvia (hasta ${Math.round(w.rain)} %).`+(mtb?' Los caminos pueden estar húmedos.':'')]);
   if(w.gust>=45)L.push(['warn',`Rachas de hasta ${Math.round(w.gust)} km/h. Cuidado en tramos expuestos y en bajadas.`]);
   if(w.speed>=25)L.push(['warn',`Viento medio fuerte (${Math.round(w.speed)} km/h). El tramo de cara se va a notar mucho.`]);
   if(w.tmin<=3)L.push(['warn',`Mínima de ${Math.round(w.tmin)} °C. Puede haber hielo en zonas de sombra.`]);
@@ -560,8 +787,9 @@ function drawWarns(r,arr){
     if(r.dep.getTime()<sr.getTime())L.push(['warn',`Sales antes del amanecer (${hhmm(sr)}). Lleva luces.`]);
   }catch(e){}
   if(w.speed>=10&&r.tailHalf<0.5)L.push(['info',`Con esta zona y distancia, solo el ${Math.round(r.tailHalf*100)} % de la mitad final va con viento a favor. Prueba otra distancia u otra hora.`]);
-  if(Math.abs(r.total-r.K)/r.K>0.08)L.push(['info',`La distancia real es de ${r.total.toFixed(0)} km (pediste ${r.K}). Las carreteras de la zona no dan una distancia más exacta.`]);
-  L.push(['info','Se buscan solo carreteras asfaltadas con datos de OpenStreetMap. Mira el mapa antes de salir: algún tramo podría no estar bien etiquetado.']);
+  if(Math.abs(r.total-r.K)/r.K>0.08)L.push(['info',`La distancia real es de ${r.total.toFixed(0)} km (pediste ${r.K}). Las vías de la zona no dan una distancia más exacta.`]);
+  if(mtb)L.push(['info','Se priorizan pistas y caminos con datos de OpenStreetMap, y puede haber tramos de asfalto. No puedo medir el porcentaje sin asfaltar: mira el mapa y valora si el firme y las pendientes son para ti.']);
+  else L.push(['info','Se buscan solo carreteras asfaltadas con datos de OpenStreetMap. Mira el mapa antes de salir: algún tramo podría no estar bien etiquetado.']);
   $('#warns').innerHTML='';
   L.forEach(([c,t])=>{const li=document.createElement('li');li.className=c;li.textContent=t;$('#warns').appendChild(li)});
 }
@@ -569,9 +797,9 @@ function drawWarns(r,arr){
 /* ================= GPX ================= */
 const xml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function buildGPX(r){
-  const nm=`Viento en popa ${Math.round(r.total)} km`;
+  const nm=`Viento en popa ${MODE_NAME[r.mode]} ${Math.round(r.total)} km`;
   const d=r.dep;
-  const desc=`${r.ida?'Ida y vuelta':'Circular'} ${r.total.toFixed(1)} km. Viento del ${cardinal(r.w.from)} a ${Math.round(r.w.speed)} km/h. Salida ${hhmm(d)}.`;
+  const desc=`${MODE_NAME[r.mode]}, ${r.ida?'ida y vuelta':'circular'} ${r.total.toFixed(1)} km. Viento del ${cardinal(r.w.from)} a ${Math.round(r.w.speed)} km/h. Salida ${hhmm(d)}.`;
   let o='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Viento en popa" xmlns="http://www.topografix.com/GPX/1/1">\n';
   o+=`<metadata><name>${xml(nm)}</name><desc>${xml(desc)}</desc><time>${new Date().toISOString()}</time></metadata>\n`;
   r.cues.forEach(c=>{
@@ -588,7 +816,7 @@ function buildGPX(r){
 }
 function download(){
   const r=st.route;if(!r)return;
-  const d=r.dep,f=`viento-${Math.round(r.total)}km-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.gpx`;
+  const d=r.dep,f=`viento-${r.mode}-${Math.round(r.total)}km-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.gpx`;
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([buildGPX(r)],{type:'application/gpx+xml'}));
   a.download=f;document.body.appendChild(a);a.click();a.remove();
@@ -597,15 +825,26 @@ function download(){
 }
 
 /* ================= Arranque ================= */
+function applyMode(){
+  const m=mode();
+  $('#spd').value=speeds[m];
+  $('#spdOut').textContent=speeds[m]+' km/h';
+  $('#modeHint').textContent=m==='mtb'
+    ?'Prioriza pistas y caminos sin asfaltar. Si hace falta, usa algún tramo asfaltado.'
+    :'Carreteras secundarias, siempre asfaltadas.';
+}
 function init(){
   const saved=loadSaved();
   if(saved){
     if(saved.km)$('#km').value=saved.km;
-    if(saved.spd)$('#spd').value=saved.spd;
+    if(saved.speeds){speeds.road=saved.speeds.road||25;speeds.mtb=saved.speeds.mtb||16}
     if(saved.kind==='ida')$('#k2').checked=true;
+    if(saved.mode==='mtb')$('#m2').checked=true;
+    if(saved.terr==='sub')$('#t1').checked=true;
+    if(saved.terr==='flat')$('#t3').checked=true;
   }
   $('#kmOut').textContent=$('#km').value+' km';
-  $('#spdOut').textContent=$('#spd').value+' km/h';
+  applyMode();
   // día y hora por defecto: la próxima hora en punto
   const now=new Date(),nx=new Date(now.getTime()+3600e3);nx.setMinutes(0,0,0);
   const dayOff=nx.getDate()!==now.getDate()?1:0;
@@ -614,6 +853,7 @@ function init(){
   {const d=new Date();d.setDate(d.getDate()+2);sel.add(new Option(d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric'}),2))}
   sel.value=dayOff;$('#time').value=`${pad(nx.getHours())}:00`;
 
+  history.replaceState({s:'s1'},'');
   initPick();
   if(saved&&saved.start)setStart(saved.start.lat,saved.start.lon,true);
   else if(navigator.permissions&&navigator.permissions.query){
@@ -623,12 +863,15 @@ function init(){
   $('#gps').onclick=gps;
   $('#calc').onclick=calc;
   $('#ok').onclick=download;
+  $('#back2').onclick=()=>history.back();
+  $('#back3').onclick=()=>history.back();
   $('#km').oninput=()=>{$('#kmOut').textContent=$('#km').value+' km';save();updateWind()};
-  $('#spd').oninput=()=>{$('#spdOut').textContent=$('#spd').value+' km/h';save();updateWind()};
+  $('#spd').oninput=()=>{speeds[mode()]=+$('#spd').value;$('#spdOut').textContent=$('#spd').value+' km/h';save();updateWind()};
   $('#day').onchange=updateWind;
   $('#time').onchange=updateWind;
-  document.querySelectorAll('input[name=kind]').forEach(i=>i.onchange=save);
-  window.addEventListener('resize',()=>{if($('#s2').classList.contains('on')&&st.route)drawAlt(st.route)});
+  document.querySelectorAll('input[name=mode]').forEach(i=>i.onchange=()=>{applyMode();save();updateWind()});
+  document.querySelectorAll('input[name=kind],input[name=terr]').forEach(i=>i.onchange=save);
+  window.addEventListener('resize',()=>{if($('#s3').classList.contains('on')&&st.route)drawAlt(st.route)});
   if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 init();
